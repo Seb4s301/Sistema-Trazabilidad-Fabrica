@@ -31,6 +31,14 @@ public class PrecioComision {
     @Column(nullable = false, length = 50)
     private String categoria;
 
+    @Builder.Default
+    @Column(nullable = false, length = 20)
+    private String area = AreaComision.TAPICERIA;
+
+    @Builder.Default
+    @Column(nullable = false, length = 30)
+    private String subarea = "tapiceria-1";
+
     @Column(name = "precio_base", nullable = false, precision = 12, scale = 2)
     private BigDecimal precioBase;
 

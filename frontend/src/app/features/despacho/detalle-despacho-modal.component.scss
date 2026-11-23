@@ -1,0 +1,25 @@
+.detail-dialog {
+  max-width: 960px;
+  max-height: 90dvh;
+  padding: 0;
+  border: 0;
+  margin: auto;
+  color: var(--ld-text);
+}
+.detail-dialog::backdrop { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(2px); }
+.dispatch-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+dt { font-size: 0.75rem; color: var(--ld-muted); font-weight: 500; margin-bottom: 4px; }
+dd { margin: 0; overflow-wrap: anywhere; }
+.schedule { padding: 14px; border-radius: 8px; background: #FBF3DC; }
+.guide-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.guide-name { overflow-wrap: anywhere; min-width: 0; }
+.guide-preview { width: 100%; height: 55dvh; border: 1px solid #E8E8E8; border-radius: 8px; margin-top: 16px; }
+@media (max-width: 575.98px) {
+  .dispatch-summary { grid-template-columns: 1fr; }
+  .modal-body, .modal-header, .modal-footer { padding: 16px; }
+}

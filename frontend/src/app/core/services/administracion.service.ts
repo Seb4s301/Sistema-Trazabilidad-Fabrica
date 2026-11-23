@@ -3,7 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_BASE } from '../api.config';
 export interface ModeloGestion { id?: string; codigo: string; nombre: string; categoria: string; dimensiones: string; relleno: string; activo: boolean; usado?: boolean; }
-export interface TarifaGestion { id?: string; modeloId: string; modelo?: string; precioBase: number; porcentaje: number; vigenteDesde: string; vigenteHasta: string | null; }
+import { AreaComision } from './comisiones.service';
+export interface TarifaGestion { area: AreaComision; subarea: string; id?: string; modeloId: string; modelo?: string; precioBase: number; porcentaje: number; vigenteDesde: string; vigenteHasta: string | null; }
 @Injectable({providedIn:'root'})
 export class AdministracionService {
  constructor(private http: HttpClient) {}

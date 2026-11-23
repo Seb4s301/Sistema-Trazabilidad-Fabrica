@@ -1,5 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { ComisionesService, ComisionesData, ComisionFila, DistribucionItem } from '../../core/services/comisiones.service';
+import { ComisionesService, ComisionesData, ComisionFila, DistribucionItem, AreaComision, AREAS_COMISION } from '../../core/services/comisiones.service';
 
 @Component({
   selector: 'app-comisiones',
@@ -9,6 +9,28 @@ import { ComisionesService, ComisionesData, ComisionFila, DistribucionItem } fro
 export class ComisionesComponent implements OnInit {
 
   private comisionesService = inject(ComisionesService);
+
+  readonly areas = AREAS_COMISION;
+  areaActiva: AreaComision = 'tapiceria';
+  subareaActiva = 'tapiceria-1';
+  private solicitudCarga = 0;
+
+  get nombreArea(): string { return this.areas.find(a => a.id === this.areaActiva)!.nombre; }
+
+  get subareas() { return this.areas.find(a => a.id === this.areaActiva)!.subareas; }
+  get nombreSeleccion(): string { return this.subareas.find(s => s.id === this.subareaActiva)!.nombre; }
+
+  seleccionarSubarea(subarea: string): void {
+    if (this.subareaActiva === subarea || this.accionEnCurso || !this.subareas.some(s => s.id === subarea)) return;
+    this.subareaActiva = subarea; this.pago = null; this.mensaje = '';
+    this.cargarComisiones();
+  }
+
+  seleccionarArea(area: AreaComision): void {
+    if (this.areaActiva === area || this.accionEnCurso) return;
+    this.areaActiva = area; this.subareaActiva = this.subareas[0].id; this.pago = null; this.mensaje = '';
+    this.cargarComisiones();
+  }
 
   periodo = [new Date().getFullYear(), String(new Date().getMonth() + 1).padStart(2, '0')].join('-');
   accionEnCurso = false; pago: ComisionFila | null = null; referencia = ''; mensaje = '';
@@ -24,13 +46,16 @@ export class ComisionesComponent implements OnInit {
   }
 
   cargarComisiones(): void {
+    const solicitud = ++this.solicitudCarga;
     this.errorCarga = '';
+    this.kpis = []; this.filas = []; this.barrasModelo = []; this.barrasRelleno = [];
     this.cargando = true;
-    this.comisionesService.getComisiones(this.periodo).subscribe({
+    this.comisionesService.getComisiones(this.periodo, this.areaActiva, this.subareaActiva).subscribe({
       next: (data) => {
-        this.aplicarDatos(data);
+        if (solicitud === this.solicitudCarga) this.aplicarDatos(data);
       },
       error: () => {
+        if (solicitud !== this.solicitudCarga) return;
         this.errorCarga = 'No se pudieron cargar los datos. Comprueba la conexión y tus permisos.';
         this.kpis = []; this.filas = []; this.barrasModelo = []; this.barrasRelleno = [];
         this.cargando = false;
@@ -72,12 +97,14 @@ export class ComisionesComponent implements OnInit {
   }
 
   exportarReporte(): void {
-    this.comisionesService.exportarReporteExcel(this.periodo).subscribe({
+    const area = this.areaActiva;
+    const subarea = this.subareaActiva;
+    this.comisionesService.exportarReporteExcel(this.periodo, area, subarea).subscribe({
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'Reporte_Comisiones_LatinDream.xlsx';
+        a.download = 'Reporte_Comisiones_' + subarea + '_LatinDream.xlsx';
         a.click();
         window.URL.revokeObjectURL(url);
       },
@@ -86,9 +113,9 @@ export class ComisionesComponent implements OnInit {
   }
 
   liquidar(f: ComisionFila): void {
-    if (this.accionEnCurso || !f.puedeLiquidar || !confirm('¿Liquidar la comisión de ' + f.tipo + ' por ' + this.montoTexto(f.monto) + '? El importe quedará fijado.')) return;
+    if (this.accionEnCurso || !f.puedeLiquidar || !confirm('¿Liquidar la comisión de ' + this.nombreSeleccion + ' de ' + f.tipo + ' por ' + this.montoTexto(f.monto) + '? El importe quedará fijado.')) return;
     this.accionEnCurso = true; this.errorCarga = ''; this.mensaje = '';
-    this.comisionesService.liquidar(f.ordenId).subscribe({ next: () => { this.accionEnCurso = false; this.mensaje = 'Liquidación registrada.'; this.cargarComisiones(); }, error: e => { this.accionEnCurso = false; this.errorCarga = e?.error?.mensaje || 'No se pudo liquidar.'; } });
+    this.comisionesService.liquidar(f.ordenId, f.area, f.subarea).subscribe({ next: () => { this.accionEnCurso = false; this.mensaje = 'Liquidación registrada.'; this.cargarComisiones(); }, error: e => { this.accionEnCurso = false; this.errorCarga = e?.error?.mensaje || 'No se pudo liquidar.'; } });
   }
   abrirPago(f: ComisionFila): void { this.pago = f; this.referencia = ''; this.errorCarga = ''; }
   registrarPago(): void {

@@ -25,6 +25,9 @@ export interface Despacho {
   estado: 'programado' | 'transito' | 'entregado' | 'cancelado';
   fecha_salida?: string;
   fecha_entrega_estimada?: string;
+  horaSalida?: string;
+  horaEntregaEstimada?: string;
+  guiaRemisionNombre?: string;
 }
 
 export interface HistorialItem {
@@ -47,7 +50,7 @@ export interface DespachosData {
 }
 
 export interface LoteDisponible { id: string; codigo: string; orden: string; modelo: string; unidades: number; disponibles: number; }
-export interface DespachoRequest { solicitudId: string; cliente: string; destino: string; vehiculo: string; conductor: string; fechaSalida: string; fechaEntregaEstimada: string; lotes: { loteId: string; cantidad: number }[]; }
+export interface DespachoRequest { solicitudId: string; cliente: string; destino: string; vehiculo: string; conductor: string; fechaSalida: string; fechaEntregaEstimada: string; horaSalida: string; horaEntregaEstimada: string; guiaRemision?: { nombre: string; contenidoBase64: string }; lotes: { loteId: string; cantidad: number }[]; }
 
 @Injectable({ providedIn: 'root' })
 export class DespachosService {
@@ -59,6 +62,7 @@ export class DespachosService {
   }
 
   disponibles(): Observable<LoteDisponible[]> { return this.http.get<LoteDisponible[]>(`${ENDPOINTS.despachos}/lotes-disponibles`); }
+  guiaRemision(codigo: string): Observable<Blob> { return this.http.get(`${ENDPOINTS.despachos}/${encodeURIComponent(codigo)}/guia-remision`, { responseType: 'blob' }); }
   crear(datos: DespachoRequest): Observable<Despacho> { return this.http.post<Despacho>(ENDPOINTS.despachos, datos); }
   editar(codigo: string, datos: DespachoRequest): Observable<Despacho> { return this.http.put<Despacho>(`${ENDPOINTS.despachos}/${codigo}`, datos); }
 

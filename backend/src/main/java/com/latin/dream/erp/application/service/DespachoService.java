@@ -18,9 +18,11 @@ public class DespachoService {
     private final LoteRepository lotes;
     private final HistorialService historial;
     private final JdbcTemplate jdbc;
+    private final GuiaRemisionRepository guias;
     public DespachoService(DespachoRepository despachos, DespachoLoteRepository asignaciones,
-            LoteRepository lotes, HistorialService historial, JdbcTemplate jdbc) {
+            LoteRepository lotes, HistorialService historial, JdbcTemplate jdbc, GuiaRemisionRepository guias) {
         this.despachos=despachos; this.asignaciones=asignaciones; this.lotes=lotes; this.historial=historial; this.jdbc=jdbc;
+        this.guias=guias;
     }
 
     @Transactional(readOnly=true)
@@ -55,6 +57,7 @@ public class DespachoService {
     }
 
     public Map<String,Object> crear(DespachoRequest r,Usuario usuario) {
+        byte[] pdf=validarGuia(r.guiaRemision(),true);
         // También serializa reintentos del mismo identificador antes de tomar bloqueos de lote.
         jdbc.execute("SELECT pg_advisory_xact_lock(127954, 2)");
         var previa=despachos.findBySolicitudId(r.solicitudId());
@@ -64,6 +67,9 @@ public class DespachoService {
             boolean mismo=Objects.equals(anterior.getCliente(),r.cliente().trim()) && Objects.equals(anterior.getDestino(),r.destino().trim())
                 && Objects.equals(anterior.getVehiculo(),r.vehiculo().trim()) && Objects.equals(anterior.getConductor(),r.conductor().trim())
                 && Objects.equals(anterior.getFechaSalida(),r.fechaSalida()) && Objects.equals(anterior.getFechaEntregaEstimada(),r.fechaEntregaEstimada())
+                && Objects.equals(anterior.getHoraSalida(),r.horaSalida()) && Objects.equals(anterior.getHoraEntregaEstimada(),r.horaEntregaEstimada())
+                && Objects.equals(anterior.getGuiaRemisionNombre(),r.guiaRemision().nombre().trim())
+                && guias.findById(anterior.getCodigo()).map(g -> Arrays.equals(g.getContenido(),pdf)).orElse(false)
                 && r.lotes().size()==cantidades.size() && r.lotes().stream().allMatch(a -> Objects.equals(cantidades.get(a.loteId()),a.cantidad()));
             if (!mismo) throw error("SOLICITUD_CAMBIADA","La solicitud ya fue procesada con otros datos");
             return dto(anterior,partes);
@@ -74,12 +80,14 @@ public class DespachoService {
         Despacho d=new Despacho(); d.setSolicitudId(r.solicitudId());
         d.setCodigo("DS-"+UUID.randomUUID().toString().replace("-","").substring(0,16).toUpperCase(Locale.ROOT));
         d.setEstado("programado"); completar(d,r); despachos.saveAndFlush(d);
+        guardarGuia(d,pdf);
         var guardadas=guardarAsignaciones(d,r,seleccion,usuario);
         return dto(d,guardadas);
     }
 
     public Map<String,Object> editar(String codigo,DespachoRequest r,Usuario usuario) {
         Despacho d=buscar(codigo);
+        byte[] pdf=validarGuia(r.guiaRemision(),d.getGuiaRemisionNombre()==null);
         var anteriores=asignaciones.findByDespachoCodigo(codigo);
         if (!"programado".equals(estado(d)) && !("transito".equals(estado(d)) && anteriores.isEmpty()))
             throw error("DESPACHO_CERRADO","Solo se editan despachos programados; un despacho histórico en tránsito puede asociar sus lotes una vez");
@@ -89,6 +97,7 @@ public class DespachoService {
         ids.forEach(id -> lotes.findById(id).orElseThrow(() -> error("LOTE_NO_ENCONTRADO","El lote no existe")));
         asignaciones.deleteAll(anteriores); asignaciones.flush();
         List<Lote> seleccion=bloquearLotes(r); validarCantidades(r,seleccion); completar(d,r); despachos.save(d);
+        if (pdf!=null) guardarGuia(d,pdf);
         return dto(d,guardarAsignaciones(d,r,seleccion,usuario));
     }
 
@@ -119,6 +128,32 @@ public class DespachoService {
     }
 
     private Despacho buscar(String codigo) { return despachos.findByCodigo(codigo).orElseThrow(() -> error("DESPACHO_NO_ENCONTRADO","El despacho no existe")); }
+
+    @Transactional(readOnly=true)
+    public GuiaRemision obtenerGuia(String codigo) {
+        buscar(codigo);
+        return guias.findById(codigo).orElseThrow(() -> error("GUIA_NO_ENCONTRADA","El despacho no tiene una guía de remisión adjunta"));
+    }
+
+    private byte[] validarGuia(DespachoRequest.Guia guia,boolean obligatoria) {
+        if (guia==null) {
+            if (obligatoria) throw error("GUIA_REQUERIDA","Adjunta la guía de remisión en PDF");
+            return null;
+        }
+        if (guia.nombre()==null || guia.nombre().trim().length()>200 || !guia.nombre().toLowerCase(Locale.ROOT).endsWith(".pdf")
+                || guia.contenidoBase64()==null || guia.contenidoBase64().length()>6990508)
+            throw error("GUIA_INVALIDA","La guía debe ser un archivo PDF de hasta 5 MB");
+        byte[] pdf;
+        try { pdf=Base64.getDecoder().decode(guia.contenidoBase64()); }
+        catch (IllegalArgumentException e) { throw error("GUIA_INVALIDA","No se pudo leer el archivo PDF"); }
+        if (pdf.length<5 || pdf.length>5*1024*1024 || pdf[0]!='%' || pdf[1]!='P' || pdf[2]!='D' || pdf[3]!='F' || pdf[4]!='-')
+            throw error("GUIA_INVALIDA","La guía debe ser un archivo PDF de hasta 5 MB");
+        return pdf;
+    }
+
+    private void guardarGuia(Despacho d,byte[] pdf) {
+        GuiaRemision guia=new GuiaRemision(); guia.setCodigo(d.getCodigo()); guia.setContenido(pdf); guias.save(guia);
+    }
     private List<Lote> bloquearLotes(DespachoRequest r) {
         var ids=r.lotes().stream().map(DespachoRequest.Asignacion::loteId).sorted().toList();
         if (new HashSet<>(ids).size()!=ids.size()) throw error("LOTE_REPETIDO","Agrupa la cantidad de cada lote en una sola fila");
@@ -145,11 +180,17 @@ public class DespachoService {
     private void completar(Despacho d,DespachoRequest r) {
         d.setCliente(r.cliente().trim()); d.setDestino(r.destino().trim()); d.setVehiculo(r.vehiculo().trim()); d.setConductor(r.conductor().trim());
         d.setFechaSalida(r.fechaSalida()); d.setFechaEntregaEstimada(r.fechaEntregaEstimada());
+        d.setHoraSalida(r.horaSalida()); d.setHoraEntregaEstimada(r.horaEntregaEstimada());
+        if (r.guiaRemision()!=null) d.setGuiaRemisionNombre(r.guiaRemision().nombre().trim());
         d.setUnidades(Math.toIntExact(r.lotes().stream().mapToLong(DespachoRequest.Asignacion::cantidad).sum()));
     }
     private void validarFechas(DespachoRequest r,boolean nuevo) {
+        if (r.horaSalida()==null || r.horaEntregaEstimada()==null)
+            throw error("HORAS_REQUERIDAS","Indica la hora de salida y la hora de entrega estimada");
         if (r.fechaEntregaEstimada().isBefore(r.fechaSalida()) || (nuevo && r.fechaSalida().isBefore(LocalDate.now())))
             throw error("FECHAS_INVALIDAS","La salida no puede ser pasada y la entrega debe ser igual o posterior a la salida");
+        if (r.fechaEntregaEstimada().atTime(r.horaEntregaEstimada()).isBefore(r.fechaSalida().atTime(r.horaSalida())))
+            throw error("FECHAS_INVALIDAS","La entrega estimada no puede ser anterior a la salida");
     }
     private String estado(Despacho d) { return "en_transito".equals(d.getEstado())?"transito":d.getEstado(); }
     private String etiqueta(String estado) { return switch(estado) { case "transito" -> "En tránsito"; case "entregado" -> "Entregado"; case "cancelado" -> "Cancelado"; default -> "Programado"; }; }
@@ -158,7 +199,9 @@ public class DespachoService {
         m.put("cliente",d.getCliente()); m.put("destino",d.getDestino()); m.put("unidades",d.getUnidades());
         m.put("vehiculo",Objects.requireNonNullElse(d.getVehiculo(),"Sin asignar")); m.put("conductor",Objects.requireNonNullElse(d.getConductor(),"Sin asignar"));
         m.put("estado",estado(d)); m.put("fecha_salida",d.getFechaSalida()); m.put("fecha_entrega_estimada",d.getFechaEntregaEstimada());
-        m.put("salida",Fechas.corta(d.getFechaSalida())); m.put("entregaEstimada",Fechas.corta(d.getFechaEntregaEstimada())); m.put("entregadoEn",d.getEntregadoEn());
+        m.put("horaSalida",d.getHoraSalida()); m.put("horaEntregaEstimada",d.getHoraEntregaEstimada()); m.put("guiaRemisionNombre",d.getGuiaRemisionNombre());
+        m.put("salida",Fechas.corta(d.getFechaSalida())+(d.getHoraSalida()==null?"":" · "+d.getHoraSalida()));
+        m.put("entregaEstimada",Fechas.corta(d.getFechaEntregaEstimada())+(d.getHoraEntregaEstimada()==null?"":" · "+d.getHoraEntregaEstimada())); m.put("entregadoEn",d.getEntregadoEn());
         m.put("lote",partes.isEmpty()?"Sin asociación registrada":partes.stream().map(a -> a.getLote().getCodigo()+" ("+a.getCantidad()+")").collect(Collectors.joining(", ")));
         m.put("lotes",partes.stream().map(a -> Map.<String,Object>of("loteId",a.getLote().getId(),"codigo",a.getLote().getCodigo(),
             "modelo",a.getLote().getOrden().getModelo().getNombre(),"cantidad",a.getCantidad(),"unidades",a.getLote().getUnidades())).toList());

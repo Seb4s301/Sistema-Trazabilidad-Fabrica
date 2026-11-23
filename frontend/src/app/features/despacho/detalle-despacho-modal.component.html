@@ -1,0 +1,52 @@
+<dialog #dialogo class="modal-panel detail-dialog" aria-labelledby="detalle-despacho-titulo" (cancel)="cerrar()" (click)="cerrarDesdeFondo($event)">
+  <header class="modal-header">
+    <div>
+      <h2 id="detalle-despacho-titulo" class="modal-title">Detalle del despacho</h2>
+      <p class="text-muted small mb-0 mt-1">{{ despacho.codigo }} · {{ despacho.cliente }}</p>
+    </div>
+    <button type="button" class="modal-close" aria-label="Cerrar detalle del despacho" (click)="cerrar()" autofocus>×</button>
+  </header>
+
+  <div class="modal-body">
+    <dl class="dispatch-summary">
+      <div><dt>Destino</dt><dd>{{ despacho.destino }}</dd></div>
+      <div><dt>Vehículo</dt><dd>{{ despacho.vehiculo }}</dd></div>
+      <div><dt>Conductor</dt><dd>{{ despacho.conductor }}</dd></div>
+      <div><dt>Estado</dt><dd>{{ despacho.estado === 'transito' ? 'En tránsito' : (despacho.estado | titlecase) }}</dd></div>
+      <div class="schedule"><dt>Salida programada</dt><dd>{{ despacho.salida }}</dd></div>
+      <div class="schedule"><dt>Entrega prevista</dt><dd>{{ despacho.entregaEstimada }}</dd></div>
+    </dl>
+
+    <section aria-labelledby="contenido-despacho-titulo" class="mb-4">
+      <h3 id="contenido-despacho-titulo" class="h6">Contenido del despacho</h3>
+      <div class="table-responsive" *ngIf="despacho.lotes.length; else sinContenido">
+        <table class="table align-middle mb-0">
+          <thead><tr><th scope="col">Lote</th><th scope="col">Producto / modelo</th><th scope="col" class="text-end">Unidades</th></tr></thead>
+          <tbody><tr *ngFor="let lote of despacho.lotes"><td>{{ lote.codigo }}</td><td>{{ lote.modelo }}</td><td class="text-end">{{ lote.cantidad }}</td></tr></tbody>
+          <tfoot><tr><th scope="row" colspan="2">Total</th><td class="text-end fw-bold">{{ despacho.unidades }}</td></tr></tfoot>
+        </table>
+      </div>
+      <ng-template #sinContenido><p class="text-muted">Este despacho no tiene lotes asociados.</p></ng-template>
+    </section>
+
+    <section aria-labelledby="guia-despacho-titulo">
+      <h3 id="guia-despacho-titulo" class="h6">Guía de remisión</h3>
+      <div *ngIf="despacho.guiaRemisionNombre; else sinGuia">
+        <div class="guide-actions">
+          <span class="guide-name">{{ despacho.guiaRemisionNombre }}</span>
+          <button *ngIf="!guiaUrl" type="button" class="btn btn-outline-secondary" (click)="cargarGuia()" [disabled]="cargandoGuia">{{ cargandoGuia ? 'Cargando PDF…' : 'Ver guía en PDF' }}</button>
+          <a *ngIf="guiaUrl" class="btn btn-outline-secondary" [href]="guiaUrl" [download]="despacho.guiaRemisionNombre">Descargar PDF</a>
+        </div>
+        <p *ngIf="errorGuia" class="alert alert-danger mt-2" role="alert">{{ errorGuia }}</p>
+        <iframe *ngIf="guiaVista" class="guide-preview" [src]="guiaVista" title="Guía de remisión del despacho"></iframe>
+      </div>
+      <ng-template #sinGuia><p class="text-muted mb-0">Este despacho no tiene una guía de remisión adjunta.</p></ng-template>
+    </section>
+  </div>
+
+  <footer class="modal-footer flex-wrap">
+    <button *ngIf="puedeEditar" type="button" class="btn btn-outline-secondary" (click)="editar.emit(despacho)">Editar despacho</button>
+    <button *ngIf="puedeCambiarEstado" type="button" class="btn btn-ld-gold" (click)="cambiarEstado.emit(despacho)">Cambiar estado</button>
+    <button type="button" class="btn btn-outline-secondary" (click)="cerrar()">Cerrar</button>
+  </footer>
+</dialog>

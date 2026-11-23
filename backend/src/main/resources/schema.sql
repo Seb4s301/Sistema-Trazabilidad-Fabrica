@@ -149,6 +149,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_ordenes_solicitud ON ordenes(solicitud_id);
 
 ALTER TABLE despachos ADD COLUMN IF NOT EXISTS solicitud_id VARCHAR(36);
 ALTER TABLE despachos ADD COLUMN IF NOT EXISTS entregado_en TIMESTAMP;
+ALTER TABLE despachos ADD COLUMN IF NOT EXISTS hora_salida TIME;
+ALTER TABLE despachos ADD COLUMN IF NOT EXISTS hora_entrega_estimada TIME;
+ALTER TABLE despachos ADD COLUMN IF NOT EXISTS guia_remision_nombre VARCHAR(200);
+CREATE TABLE IF NOT EXISTS guias_remision (
+    codigo VARCHAR(20) PRIMARY KEY REFERENCES despachos(codigo),
+    contenido BYTEA NOT NULL
+);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_despachos_solicitud ON despachos(solicitud_id);
 CREATE INDEX IF NOT EXISTS idx_despacho_lotes_lote ON despacho_lotes(lote_id);
 
@@ -160,3 +167,20 @@ CREATE TABLE IF NOT EXISTS liquidaciones_comision (
     pagado_en TIMESTAMP, pagado_por VARCHAR(36) REFERENCES usuarios(id), referencia_pago VARCHAR(200)
 );
 CREATE INDEX IF NOT EXISTS idx_liquidaciones_periodo ON liquidaciones_comision(periodo);
+
+-- Comisiones independientes por área. Los registros anteriores se conservan en Tapicería.
+ALTER TABLE precios_comision ADD COLUMN IF NOT EXISTS area VARCHAR(20) NOT NULL DEFAULT 'tapiceria';
+ALTER TABLE liquidaciones_comision ADD COLUMN IF NOT EXISTS area VARCHAR(20) NOT NULL DEFAULT 'tapiceria';
+ALTER TABLE liquidaciones_comision DROP CONSTRAINT IF EXISTS liquidaciones_comision_orden_id_key;
+
+
+-- Subáreas: los registros anteriores pasan a la primera subárea de su área.
+ALTER TABLE precios_comision ADD COLUMN IF NOT EXISTS subarea VARCHAR(30);
+UPDATE precios_comision SET subarea = CASE area WHEN 'tapiceria' THEN 'tapiceria-1' WHEN 'carpinteria' THEN 'carpinteria-tarimas-1' ELSE 'cabeceras' END WHERE subarea IS NULL;
+ALTER TABLE precios_comision ALTER COLUMN subarea SET NOT NULL;
+ALTER TABLE liquidaciones_comision ADD COLUMN IF NOT EXISTS subarea VARCHAR(30);
+UPDATE liquidaciones_comision SET subarea = CASE area WHEN 'tapiceria' THEN 'tapiceria-1' WHEN 'carpinteria' THEN 'carpinteria-tarimas-1' ELSE 'cabeceras' END WHERE subarea IS NULL;
+ALTER TABLE liquidaciones_comision ALTER COLUMN subarea SET NOT NULL;
+ALTER TABLE liquidaciones_comision DROP CONSTRAINT IF EXISTS uq_liquidaciones_orden_area;
+DROP INDEX IF EXISTS uq_liquidaciones_orden_area;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_liquidaciones_orden_subarea ON liquidaciones_comision(orden_id, area, subarea);

@@ -50,6 +50,40 @@ test('el modal de despacho se reinicia con el estado de cada despacho', () => {
   assert.equal(c.nuevoEstado, 'transito');
 });
 
+test('programar despacho requiere guía y horas y rechaza entregar antes de salir', () => {
+  let guardados = 0;
+  const { ProgramarDespachoComponent } = load('features/despacho/programar-despacho.component.ts', {
+    crear: () => { guardados++; return { subscribe() {} }; }
+  });
+  const c = new ProgramarDespachoComponent();
+  c.lotes = [{ id: 'lote', seleccionado: true, completo: false, cantidad: 2, disponibles: 3 }];
+  c.datos.horaSalida = '10:00'; c.datos.horaEntregaEstimada = '09:00';
+  assert.equal(c.valido, false);
+  c.datos.guiaRemision = { nombre: 'guia.pdf', contenidoBase64: 'JVBERi0=' };
+  c.guardar();
+  assert.match(c.error, /anterior a la salida/);
+  assert.equal(guardados, 0);
+  c.datos.horaEntregaEstimada = '10:00:00';
+  c.guardar();
+  assert.equal(guardados, 1);
+});
+
+test('la carga de guía rechaza extensiones, tamaño y contenido que no sea PDF', async () => {
+  const { ProgramarDespachoComponent } = load('features/despacho/programar-despacho.component.ts');
+  const c = new ProgramarDespachoComponent();
+  for (const archivo of [
+    { name: 'guia.txt', size: 20 },
+    { name: 'guia.pdf', size: 6 * 1024 * 1024 },
+    { name: 'guia.pdf', size: 20, slice: () => ({ arrayBuffer: async () => new TextEncoder().encode('falso').buffer }) }
+  ]) {
+    const input = { files: [archivo], value: 'archivo' };
+    await c.seleccionarGuia({ target: input });
+    assert.ok(c.errorGuia);
+    assert.equal(c.datos.guiaRemision, undefined);
+    assert.equal(c.leyendoGuia, false);
+  }
+});
+
 test('el modal de avance borra notas y resultados del lote anterior', () => {
   const { AvanceLoteModalComponent } = load('features/produccion/avance-lote-modal.component.ts');
   const c = new AvanceLoteModalComponent();
@@ -136,6 +170,8 @@ test('programar permite lote completo o parcial y rechaza sobreasignar', () => {
   const servicio = { disponibles: () => of([{ id: 'lote', codigo: 'LT-1', modelo: 'Modelo', unidades: 10, disponibles: 10 }]), crear: datos => { enviados.push(datos); return of({ codigo: 'DS-1' }); } };
   const { ProgramarDespachoComponent } = load('features/despacho/programar-despacho.component.ts', servicio);
   const c = new ProgramarDespachoComponent(); c.ngOnChanges();
+  c.datos.horaSalida = '08:00'; c.datos.horaEntregaEstimada = '18:00';
+  c.datos.guiaRemision = { nombre: 'guia.pdf', contenidoBase64: 'JVBERi0=' };
   const l = c.lotes[0]; l.seleccionado = true; l.completo = true; c.cambiarModo(l);
   assert.equal(c.total, 10); assert.equal(c.valido, true); c.guardar();
   assert.equal(enviados[0].lotes[0].cantidad, 10);
@@ -150,4 +186,43 @@ test('los estados terminales de despacho no ofrecen reapertura', () => {
   assert.equal(c.estadosPermitidos.length, 1); assert.equal(c.estadosPermitidos[0], 'entregado');
   c.despacho = { estado: 'transito' };
   assert.equal(c.estadosPermitidos.includes('programado'), false); assert.equal(c.estadosPermitidos.includes('entregado'), true);
+});
+
+
+test('comisiones cambia de área y descarta respuestas de la selección anterior', () => {
+  const solicitudes = [];
+  const { ComisionesComponent } = load('features/comisiones/comisiones.component.ts', {
+    getComisiones: (periodo, area, subarea) => ({ subscribe: callbacks => solicitudes.push({ area, subarea, callbacks }) })
+  }, {});
+  // El cargador sustituye imports locales; se asigna el catálogo para esta prueba.
+  const c = new ComisionesComponent();
+  c.areas = load('core/services/comisiones.service.ts').AREAS_COMISION;
+  c.ngOnInit();
+  c.seleccionarArea('carpinteria');
+  assert.equal(solicitudes[0].area, 'tapiceria');
+  assert.equal(solicitudes[1].area, 'carpinteria');
+  const datos = monto => ({ kpis: [], filas: [{ monto }], distribucionModelo: [], distribucionRelleno: [] });
+  solicitudes[1].callbacks.next(datos(20));
+  solicitudes[0].callbacks.next(datos(10));
+  assert.equal(c.totalMonto, 20);
+  assert.equal(c.nombreArea, 'Carpintería');
+  assert.equal(c.subareas.length, 4);
+  assert.equal(solicitudes[1].subarea, 'carpinteria-tarimas-1');
+  c.seleccionarSubarea('carpinteria-cabeceras-2');
+  assert.equal(solicitudes[2].subarea, 'carpinteria-cabeceras-2');
+  assert.equal(c.nombreSeleccion, 'Carpintería - Cabeceras 2');
+  solicitudes[1].callbacks.next(datos(10));
+  assert.equal(c.filas.length, 0);
+  solicitudes[2].callbacks.next(datos(30));
+  assert.equal(c.totalMonto, 30);
+  c.accionEnCurso = true;
+  c.seleccionarArea('cabeceras');
+  assert.equal(c.areaActiva, 'carpinteria');
+  c.accionEnCurso = false;
+  c.seleccionarArea('tapiceria');
+  assert.equal(c.subareas.length, 3);
+  assert.equal(c.subareaActiva, 'tapiceria-1');
+  c.seleccionarArea('cabeceras');
+  assert.equal(c.subareas.length, 1);
+  assert.equal(c.subareaActiva, 'cabeceras');
 });

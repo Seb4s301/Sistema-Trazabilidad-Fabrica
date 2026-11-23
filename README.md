@@ -263,6 +263,7 @@ Con `APP_SEED_ENABLED=true` se crean los siguientes usuarios si la tabla está v
 - `APP_SEED_ENABLED` está desactivado por defecto y controla toda la carga de datos de prueba.
 - Cada modelo define su categoría, dimensiones y relleno; la orden usa esas especificaciones.
 - Producción avanza Corte → Ensamblaje → Tapizado → Calidad → Listo. La salida de Calidad exige `aprobado`; `rechazado` permite volver a Tapizado.
+- Las comisiones se dividen en Tapicería (`tapiceria`), Carpintería (`carpinteria`) y Cabeceras (`cabeceras`). Cada orden tiene tarifas, liquidaciones y pagos independientes por área. Las consultas `/comisiones`, `/comisiones/reporte/excel` y la acción `/comisiones/ordenes/{id}/liquidar` aceptan `area` como parámetro; si se omite, usan Tapicería. Las tarifas se configuran por modelo y área desde `/administracion`.
 - Las comisiones se consultan por mes de creación de la orden y usan la tarifa vigente en su fecha de registro. La liquidación se habilita solo después de la entrega total y congela cantidades, precio, porcentaje e importe. El pago requiere una referencia y conserva usuario y fecha. Pantalla y Excel comparten el cálculo y el período.
 - En producción, sirve el frontend junto a un proxy para `/api/v1` hacia el backend.
 - Comprobaciones: `cd backend; mvn test` y `cd frontend; npm test; npm run build`.
@@ -282,3 +283,7 @@ Con `APP_SEED_ENABLED=true` se crean los siguientes usuarios si la tabla está v
 ### Comprobaciones locales
 
 `mvn test` ejecuta pruebas de permisos y regresión, además de recorridos con repositorios y transacciones reales sobre H2 aislada. El bloqueo asesor específico de PostgreSQL se sustituye en esas pruebas; nunca se escriben datos de prueba en Supabase. `npm test` comprueba edición, reintentos, sesiones y cantidades de despacho. `npm run build` valida las plantillas Angular y genera producción.
+
+La actualización de `schema.sql` agrega el área a tarifas y liquidaciones, conserva los registros anteriores en Tapicería y permite una liquidación por orden y área. Se aplica al iniciar el backend con `DB_INIT_MODE=always`; si la inicialización está desactivada, se debe aplicar esa actualización antes de iniciar la nueva versión. Carpintería y Cabeceras requieren sus propias tarifas; hasta configurarlas, sus comisiones muestran «Sin tarifa».
+
+Las subáreas de comisiones son Tapicería 1, 2 y 3; Carpintería - Tarimas 1 y 2; Carpintería - Cabeceras 1 y 2. Cabeceras permanece como área única. Las tarifas y liquidaciones son independientes por subárea. La API acepta `subarea` (`tapiceria-1` a `tapiceria-3`, `carpinteria-tarimas-1/2`, `carpinteria-cabeceras-1/2`, `cabeceras`); si se omite, usa la primera subárea del área. La actualización SQL conserva los registros anteriores en Tapicería 1 o Carpintería - Tarimas 1 según corresponda, y mantiene Cabeceras sin subdividir. No se duplican tarifas ni pagos históricos.

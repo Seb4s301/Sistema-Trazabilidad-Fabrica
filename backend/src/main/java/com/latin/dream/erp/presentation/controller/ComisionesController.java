@@ -30,21 +30,21 @@ public class ComisionesController {
     }
 
     @GetMapping
-    public ResponseEntity<Map<String, Object>> getComisiones(@RequestParam(required=false) String periodo) {
-        return ResponseEntity.ok(comisionesService.getComisionesData(ComisionesService.periodo(periodo)));
+    public ResponseEntity<Map<String, Object>> getComisiones(@RequestParam(required=false) String periodo, @RequestParam(defaultValue="tapiceria") String area, @RequestParam(required=false) String subarea) {
+        return ResponseEntity.ok(comisionesService.getComisionesData(ComisionesService.periodo(periodo),com.latin.dream.erp.domain.entity.AreaComision.validar(area),subarea));
     }
 
     @GetMapping("/reporte/excel")
-    public ResponseEntity<byte[]> exportarReporteExcel(@RequestParam(required=false) String periodo) {
-        byte[] excelBytes = reporteExcelService.exportarReporteComisiones(ComisionesService.periodo(periodo));
+    public ResponseEntity<byte[]> exportarReporteExcel(@RequestParam(required=false) String periodo, @RequestParam(defaultValue="tapiceria") String area, @RequestParam(required=false) String subarea) {
+        byte[] excelBytes = reporteExcelService.exportarReporteComisiones(ComisionesService.periodo(periodo),com.latin.dream.erp.domain.entity.AreaComision.validar(area),subarea);
         return ResponseEntity.ok()
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Reporte_Comisiones_LatinDream.xlsx\"")
             .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
             .body(excelBytes);
     }
     @PostMapping("/ordenes/{id}/liquidar")
-    public ResponseEntity<?> liquidar(@PathVariable String id,@com.latin.dream.erp.crosscutting.annotation.UsuarioActual com.latin.dream.erp.domain.entity.Usuario usuario) {
-        return ResponseEntity.ok(comisionesService.liquidar(id,usuario));
+    public ResponseEntity<?> liquidar(@PathVariable String id,@RequestParam(defaultValue="tapiceria") String area,@RequestParam(required=false) String subarea,@com.latin.dream.erp.crosscutting.annotation.UsuarioActual com.latin.dream.erp.domain.entity.Usuario usuario) {
+        return ResponseEntity.ok(comisionesService.liquidar(id,area,subarea,usuario));
     }
     @PostMapping("/liquidaciones/{id}/pago")
     public ResponseEntity<?> pagar(@PathVariable String id,@RequestBody Map<String,String> body,

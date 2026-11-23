@@ -19,6 +19,7 @@ export class DespachoComponent implements OnInit {
   tituloFecha = '';
   resumen = '';
   detalleAbierto: Despacho | null = null;
+  rutaAbierta: string | null = null;
   modalEstadoVisible = false;
   despachoSeleccionado: Despacho | null = null;
 
@@ -100,7 +101,11 @@ export class DespachoComponent implements OnInit {
   onGuardado(): void { this.programarVisible = false; this.editando = null; this.cargarDespachos(); }
   puedeEditar(d: Despacho): boolean { return this.authService.puedeGestionarDespacho() && (d.estado === 'programado' || (d.estado === 'transito' && !d.lotes.length)); }
   abrirDetalle(d: Despacho): void {
-    this.detalleAbierto = this.detalleAbierto?.codigo === d.codigo ? null : d;
+    this.detalleAbierto = d;
+  }
+
+  visualizarRuta(d: Despacho): void {
+    this.rutaAbierta = this.rutaAbierta === d.codigo ? null : d.codigo;
   }
 
   abrirModalEstado(d: Despacho): void {

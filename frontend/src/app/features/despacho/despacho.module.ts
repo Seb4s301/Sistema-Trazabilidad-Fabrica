@@ -1,4 +1,5 @@
 import { ProgramarDespachoComponent } from './programar-despacho.component';
+import { DetalleDespachoModalComponent } from './detalle-despacho-modal.component';
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -12,6 +13,6 @@ const routes: Routes = [
 
 @NgModule({
   declarations: [DespachoComponent],
-  imports: [ProgramarDespachoComponent,CommonModule, FormsModule, RouterModule.forChild(routes), EstadoDespachoModalComponent]
+  imports: [DetalleDespachoModalComponent, ProgramarDespachoComponent,CommonModule, FormsModule, RouterModule.forChild(routes), EstadoDespachoModalComponent]
 })
 export class DespachoModule {}

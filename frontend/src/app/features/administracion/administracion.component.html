@@ -20,11 +20,13 @@
 <p>Una nueva tarifa puede cerrar la vigencia anterior. Las liquidaciones ya registradas mantienen su importe.</p>
 <form #tarifaForm="ngForm" (ngSubmit)="guardarTarifa()" class="row g-2">
 <label class="col-12">Modelo<select class="form-select" name="modelo" [(ngModel)]="tarifa.modeloId" required [disabled]="!!tarifa.id"><option value="">Selecciona un modelo</option><option *ngFor="let m of modelos" [value]="m.id">{{m.codigo}} · {{m.nombre}} · {{m.categoria}}</option></select></label>
+<label class="col-12">Área<select class="form-select" name="area" [(ngModel)]="tarifa.area" (ngModelChange)="cambiarAreaTarifa()" required [disabled]="!!tarifa.id"><option *ngFor="let a of areas" [value]="a.id">{{a.nombre}}</option></select></label>
+<label *ngIf="subareasTarifa.length > 1" class="col-12">Subárea<select class="form-select" name="subarea" [(ngModel)]="tarifa.subarea" required [disabled]="!!tarifa.id"><option *ngFor="let s of subareasTarifa" [value]="s.id">{{s.nombre}}</option></select></label>
 <label class="col-md-6">Precio base ($)<input class="form-control" name="base" type="number" min="0" step="0.01" required [(ngModel)]="tarifa.precioBase"></label>
 <label class="col-md-6">Comisión (%)<input class="form-control" name="porcentaje" type="number" min="0" max="100" step="0.01" required [(ngModel)]="tarifa.porcentaje"></label>
 <label class="col-md-6">Vigente desde<input class="form-control" name="desde" type="date" required [(ngModel)]="tarifa.vigenteDesde"></label>
 <label class="col-md-6">Vigente hasta (opcional)<input class="form-control" name="hasta" type="date" [min]="tarifa.vigenteDesde" [(ngModel)]="tarifa.vigenteHasta"></label>
 <div class="d-flex gap-2"><button class="btn btn-ld-gold" [disabled]="guardando||!tarifaForm.valid">Guardar tarifa</button><button type="button" class="btn btn-outline-dark" (click)="tarifa=nuevaTarifa()">Limpiar</button></div>
 </form>
-<div class="table-responsive mt-3"><table class="table"><thead><tr><th>Modelo</th><th>Base / %</th><th>Vigencia</th><th></th></tr></thead><tbody><tr *ngFor="let t of tarifas"><td>{{t.modelo}}</td><td>{{t.precioBase|number:'1.2-2'}} / {{t.porcentaje}}%</td><td>{{t.vigenteDesde}} → {{t.vigenteHasta||'Abierta'}}</td><td><button class="btn btn-sm btn-outline-dark" (click)="editarTarifa(t)">Editar</button></td></tr></tbody></table></div>
+<div class="table-responsive mt-3"><table class="table"><thead><tr><th>Modelo / Subárea</th><th>Base / %</th><th>Vigencia</th><th></th></tr></thead><tbody><tr *ngFor="let t of tarifas"><td>{{t.modelo}} · {{nombreSubarea(t.subarea)}}</td><td>{{t.precioBase|number:'1.2-2'}} / {{t.porcentaje}}%</td><td>{{t.vigenteDesde}} → {{t.vigenteHasta||'Abierta'}}</td><td><button class="btn btn-sm btn-outline-dark" (click)="editarTarifa(t)">Editar</button></td></tr></tbody></table></div>
 </div></section></div>

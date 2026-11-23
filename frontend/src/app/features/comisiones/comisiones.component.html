@@ -1,17 +1,33 @@
 <div *ngIf="errorCarga" class="alert alert-danger" role="alert">{{ errorCarga }}</div>
 <div class="page-header d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
   <div>
-    <div class="eyebrow mb-1">COMISIONES / PRODUCTO</div>
-    <h1 class="page-title">Gestión de Comisiones por Producto</h1>
-    <p class="page-subtitle">Consulta estimaciones por período. Liquida al completar la entrega y registra el pago con su referencia.</p>
+    <div class="eyebrow mb-1">COMISIONES / ÁREA</div>
+    <h1 class="page-title">Gestión de Comisiones</h1>
+    <p class="page-subtitle">Comisiones independientes de Tapicería, Carpintería y Cabeceras por período. Liquida al completar la entrega y registra el pago con su referencia.</p>
   </div>
-  <button type="button" class="btn btn-ld-gold" (click)="exportarReporte()">
-    <span class="btn-icon">↓</span> Exportar Reporte de Comisiones
+  <button type="button" class="btn btn-ld-gold" (click)="exportarReporte()" [disabled]="cargando || !!errorCarga || !filas.length">
+    <span class="btn-icon">↓</span> Exportar {{ nombreSeleccion }}
   </button>
 </div>
 
-<div class="d-flex gap-3 align-items-end mb-3"><label>Mes de creación de la orden<input type="month" class="form-control" [(ngModel)]="periodo" (change)="cargarComisiones()"></label><span>La liquidación requiere la entrega total de la orden.</span></div>
+<div class="area-tabs mb-4" role="tablist" aria-label="Área de comisiones">
+  <button *ngFor="let area of areas" type="button" role="tab" class="area-tab"
+    [id]="'tab-' + area.id" aria-controls="panel-comisiones"
+    [class.active]="areaActiva === area.id" [attr.aria-selected]="areaActiva === area.id"
+    [disabled]="accionEnCurso" (click)="seleccionarArea(area.id)">{{ area.nombre }}</button>
+</div>
+<section id="panel-comisiones" role="tabpanel" [attr.aria-labelledby]="'tab-' + areaActiva" [attr.aria-busy]="cargando">
+<div *ngIf="subareas.length > 1" class="subarea-selector mb-4" role="group" [attr.aria-label]="'Subáreas de ' + nombreArea">
+  <span class="subarea-label">Subárea</span>
+  <div class="subarea-options">
+    <button *ngFor="let subarea of subareas" type="button" class="subarea-button"
+      [class.active]="subareaActiva === subarea.id" [attr.aria-pressed]="subareaActiva === subarea.id"
+      [disabled]="accionEnCurso" (click)="seleccionarSubarea(subarea.id)">{{ subarea.nombre }}</button>
+  </div>
+</div>
+<div class="d-flex gap-3 align-items-end mb-3"><label>Mes de creación de la orden<input type="month" class="form-control" [(ngModel)]="periodo" (change)="cargarComisiones()" [disabled]="accionEnCurso"></label><span>La liquidación requiere la entrega total de la orden.</span></div>
 <div *ngIf="mensaje" class="alert alert-success" role="status">{{mensaje}}</div>
+<p *ngIf="cargando" role="status">Cargando comisiones de {{ nombreSeleccion }}…</p>
 <!-- KPIs -->
 <div class="kpi-grid row g-3 mb-4">
   <div class="col-6 col-xl-3" *ngFor="let k of kpis">
@@ -30,10 +46,11 @@
   <div class="col-12 col-lg-8">
     <div class="card ld-card">
       <div class="card-header d-flex justify-content-between align-items-center">
-        <h5 class="card-title mb-0">Cálculo de comisiones por modelo</h5>
+        <h5 class="card-title mb-0">Comisiones de {{ nombreSeleccion }}</h5>
         <span class="muted-small d-none d-md-inline">{{periodo}}</span>
       </div>
 
+      <p *ngIf="!cargando && !errorCarga && !filas.length" class="empty-state" role="status">No hay órdenes para {{ nombreSeleccion }} en el período seleccionado.</p>
       <!-- Tabla (escritorio) -->
       <div class="table-responsive d-none d-md-block">
         <table class="table ld-table align-middle mb-0">
@@ -141,9 +158,11 @@
 
 </div>
 
+</section>
+
 <div class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center" style="z-index:1100;background:rgba(0,0,0,.5)" *ngIf="pago" role="dialog" aria-modal="true">
 <form class="card p-4 m-3" style="max-width:500px;width:100%" (ngSubmit)="registrarPago()">
-<h2 class="h5">Registrar pago · {{pago.tipo}}</h2><p>Importe liquidado: {{montoTexto(pago.monto)}}. Este registro documenta un pago ya realizado.</p>
+<h2 class="h5">Registrar pago · {{nombreSeleccion}} · {{pago.tipo}}</h2><p>Importe liquidado: {{montoTexto(pago.monto)}}. Este registro documenta un pago ya realizado.</p>
 <label>Referencia de operación / comprobante<input class="form-control" name="referencia" [(ngModel)]="referencia" required maxlength="200"></label>
 <p *ngIf="errorCarga" class="text-danger" role="alert">{{errorCarga}}</p>
 <div class="d-flex gap-2 mt-3"><button class="btn btn-ld-gold" [disabled]="accionEnCurso || !referencia.trim()">Registrar pago</button><button type="button" class="btn btn-outline-dark" [disabled]="accionEnCurso" (click)="pago=null">Cancelar</button></div>

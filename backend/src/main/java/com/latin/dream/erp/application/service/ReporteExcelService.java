@@ -38,10 +38,13 @@ public class ReporteExcelService {
      * Genera el Reporte de Comisiones por Producto en formato XLSX con Apache POI.
      */
     public byte[] exportarReporteComisiones() { return exportarReporteComisiones(java.time.YearMonth.now()); }
-    public byte[] exportarReporteComisiones(java.time.YearMonth periodo) {
+    public byte[] exportarReporteComisiones(java.time.YearMonth periodo) { return exportarReporteComisiones(periodo,"tapiceria"); }
+    public byte[] exportarReporteComisiones(java.time.YearMonth periodo, String area) { return exportarReporteComisiones(periodo,area,null); }
+    public byte[] exportarReporteComisiones(java.time.YearMonth periodo, String area, String subarea) {
+        String seleccion = com.latin.dream.erp.domain.entity.AreaComision.validarSubarea(area,subarea);
         log.info("Iniciando generación de reporte Excel de comisiones con Apache POI...");
 
-        List<Map<String, Object>> filas = comisionesService.calcularFilas(periodo);
+        List<Map<String, Object>> filas = comisionesService.calcularFilas(periodo,area,seleccion);
 
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = workbook.createSheet("Comisiones por Producto");
@@ -74,7 +77,7 @@ public class ReporteExcelService {
 
             Row subtitleRow = sheet.createRow(1);
             Cell subCell = subtitleRow.createCell(0);
-            subCell.setCellValue("Período " + periodo + " · Fecha de exportación: " + LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+            subCell.setCellValue("Área: " + area + " · Subárea: " + seleccion + " · Período " + periodo + " · Fecha de exportación: " + LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
 
             // Encabezados de tabla
             String[] headers = {"#", "Orden", "Modelo", "Categoría / Medida", "Relleno", "Unidades", "Precio Base ($)", "% Comisión", "Total Comisión ($)", "Estado", "Referencia de pago", "Liquidado por", "Pagado por"};

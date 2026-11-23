@@ -44,6 +44,27 @@ class RegresionesServiceTest {
         assertTrue(servicio.calcularFilas().isEmpty());
     }
 
+    @Test void migracionSubareasConservaRegistrosYSePuedeRepetir() throws Exception {
+        try(var conexion=java.sql.DriverManager.getConnection("jdbc:h2:mem:subareas_schema;MODE=PostgreSQL", "sa", "")) {
+            var sql=conexion.createStatement();
+            sql.execute("CREATE TABLE precios_comision(id VARCHAR PRIMARY KEY, area VARCHAR(20) NOT NULL DEFAULT 'tapiceria')");
+            sql.execute("CREATE TABLE liquidaciones_comision(id VARCHAR PRIMARY KEY, orden_id VARCHAR NOT NULL, area VARCHAR(20) NOT NULL DEFAULT 'tapiceria', CONSTRAINT liquidaciones_comision_orden_id_key UNIQUE(orden_id))");
+            sql.execute("CREATE UNIQUE INDEX uq_liquidaciones_orden_area ON liquidaciones_comision(orden_id,area)");
+            sql.execute("INSERT INTO precios_comision(id,area) VALUES ('t','tapiceria'),('c','carpinteria'),('h','cabeceras')");
+            sql.execute("INSERT INTO liquidaciones_comision(id,orden_id,area) VALUES ('l','o','tapiceria')");
+            String esquema=new String(getClass().getResourceAsStream("/schema.sql").readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+            var migracion=new org.springframework.core.io.ByteArrayResource(esquema.substring(esquema.indexOf("-- Comisiones independientes por área")).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(conexion,migracion);
+            var rs=sql.executeQuery("SELECT subarea FROM precios_comision WHERE id='c'"); rs.next(); assertEquals("carpinteria-tarimas-1",rs.getString(1));
+            rs=sql.executeQuery("SELECT subarea FROM precios_comision WHERE id='h'"); rs.next(); assertEquals("cabeceras",rs.getString(1));
+            rs=sql.executeQuery("SELECT subarea FROM liquidaciones_comision WHERE id='l'"); rs.next(); assertEquals("tapiceria-1",rs.getString(1));
+            sql.execute("INSERT INTO liquidaciones_comision(id,orden_id,area,subarea) VALUES ('l2','o','tapiceria','tapiceria-2')");
+            org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(conexion,migracion);
+            rs=sql.executeQuery("SELECT COUNT(*) FROM liquidaciones_comision"); rs.next(); assertEquals(2,rs.getInt(1));
+            assertThrows(java.sql.SQLException.class,()->sql.execute("INSERT INTO liquidaciones_comision(id,orden_id,area,subarea) VALUES ('l3','o','tapiceria','tapiceria-2')"));
+        }
+    }
+
     @Test void sinDatosNoSeInventanComisiones() {
         var precios = mock(PrecioComisionRepository.class);
         var ordenes = mock(OrdenRepository.class);
@@ -89,7 +110,7 @@ class RegresionesServiceTest {
         var cancelado = Despacho.builder().codigo("DS-1").cliente("Cliente").destino("Lima").estado("cancelado").unidades(5).fechaSalida(LocalDate.now()).build();
         var anterior = Despacho.builder().codigo("DS-2").cliente("Cliente").destino("Lima").estado("entregado").unidades(20).fechaSalida(LocalDate.now().minusDays(1)).build();
         when(repo.findAllByOrderByCreadoEnDesc()).thenReturn(List.of(cancelado, anterior));
-        var servicio = new DespachoService(repo, mock(DespachoLoteRepository.class), mock(LoteRepository.class), mock(HistorialService.class), mock(org.springframework.jdbc.core.JdbcTemplate.class));
+        var servicio = new DespachoService(repo, mock(DespachoLoteRepository.class), mock(LoteRepository.class), mock(HistorialService.class), mock(org.springframework.jdbc.core.JdbcTemplate.class), mock(GuiaRemisionRepository.class));
         var datos = servicio.getDespachosData();
         var filas = (List<Map<String, Object>>) datos.get("despachos");
         assertEquals("cancelado", filas.get(0).get("estado"));

@@ -7,6 +7,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 /**
  * Entidad de dominio: Despacho y Transporte.
@@ -49,6 +50,15 @@ public class Despacho {
 
     @Column(name = "fecha_entrega_estimada")
     private LocalDate fechaEntregaEstimada;
+
+    @Column(name = "hora_salida")
+    private LocalTime horaSalida;
+
+    @Column(name = "hora_entrega_estimada")
+    private LocalTime horaEntregaEstimada;
+
+    @Column(name = "guia_remision_nombre", length = 200)
+    private String guiaRemisionNombre;
 
     @Column(length = 50)
     private String vehiculo;

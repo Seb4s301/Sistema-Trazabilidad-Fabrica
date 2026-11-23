@@ -39,6 +39,7 @@ class FlujosIntegracionTest {
     @Autowired LiquidacionComisionRepository liquidaciones;
     @Autowired DespachoLoteRepository asignaciones;
     @Autowired DespachoRepository despachoRepo;
+    @Autowired GuiaRemisionRepository guias;
     @Autowired LoteAvanceRepository avances;
     @Autowired HistorialOrdenRepository eventos;
     // Solo se sustituye el bloqueo asesor específico de PostgreSQL. Repositorios y transacciones son reales.
@@ -56,7 +57,7 @@ class FlujosIntegracionTest {
     @AfterEach void limpiarPruebasSinTransaccionAmbiental() {
         if (!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
             asignaciones.deleteAll(); liquidaciones.deleteAll(); eventos.deleteAll(); avances.deleteAll();
-            despachoRepo.deleteAll(); lotes.deleteAll(); ordenRepo.deleteAll(); tarifas.deleteAll(); modeloRepo.deleteAll(); usuarios.deleteAll();
+            guias.deleteAll(); despachoRepo.deleteAll(); lotes.deleteAll(); ordenRepo.deleteAll(); tarifas.deleteAll(); modeloRepo.deleteAll(); usuarios.deleteAll();
         }
     }
     OrdenRequest request(int cantidad) {
@@ -71,7 +72,41 @@ class FlujosIntegracionTest {
     }
     DespachoRequest despacho(Lote lote,int cantidad) {
         return new DespachoRequest(UUID.randomUUID().toString(),"Cliente","Lima","ABC-123","Conductor",LocalDate.now(),LocalDate.now(),
-            List.of(new DespachoRequest.Asignacion(lote.getId(),cantidad)));
+            List.of(new DespachoRequest.Asignacion(lote.getId(),cantidad)),java.time.LocalTime.of(8,0),java.time.LocalTime.of(18,0),
+            new DespachoRequest.Guia("guia.pdf",Base64.getEncoder().encodeToString("%PDF-1.4\n%%EOF".getBytes(java.nio.charset.StandardCharsets.US_ASCII))));
+    }
+
+    @Test void despachoConservaPdfYHorariosYPermiteEditarSinReenviarLaGuia() {
+        Lote lote=aprobar(ordenes.crear(request(3),usuario));
+        DespachoRequest r=despacho(lote,2);
+        byte[] pdf=("%PDF-1.4\n%"+"documento".repeat(1000)+"\n%%EOF").getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        r=new DespachoRequest(r.solicitudId(),r.cliente(),r.destino(),r.vehiculo(),r.conductor(),r.fechaSalida(),r.fechaEntregaEstimada(),
+            r.lotes(),r.horaSalida(),r.horaEntregaEstimada(),new DespachoRequest.Guia("guia.pdf",Base64.getEncoder().encodeToString(pdf)));
+        var creado=despachos.crear(r,usuario);
+        String codigo=(String)creado.get("codigo");
+        assertEquals("guia.pdf",creado.get("guiaRemisionNombre"));
+        assertEquals(r.horaSalida(),creado.get("horaSalida"));
+        assertTrue(creado.get("entregaEstimada").toString().endsWith("18:00"));
+        assertArrayEquals(Base64.getDecoder().decode(r.guiaRemision().contenidoBase64()),despachos.obtenerGuia(codigo).getContenido());
+        var editado=despachos.editar(codigo,new DespachoRequest(r.solicitudId(),r.cliente(),r.destino(),r.vehiculo(),r.conductor(),
+            r.fechaSalida(),r.fechaEntregaEstimada(),r.lotes(),java.time.LocalTime.of(9,30),r.horaEntregaEstimada(),null),usuario);
+        assertEquals("guia.pdf",editado.get("guiaRemisionNombre"));
+        assertEquals(java.time.LocalTime.of(9,30),despachoRepo.findByCodigo(codigo).orElseThrow().getHoraSalida());
+        assertArrayEquals(Base64.getDecoder().decode(r.guiaRemision().contenidoBase64()),despachos.obtenerGuia(codigo).getContenido());
+    }
+
+    @Test void despachoRechazaGuiaAusentePdfFalsoYEntregaAntesDeSalidaSinReservar() {
+        Lote lote=aprobar(ordenes.crear(request(3),usuario));
+        DespachoRequest r=despacho(lote,2);
+        for (DespachoRequest.Guia guia:Arrays.asList(null,new DespachoRequest.Guia("guia.pdf",Base64.getEncoder().encodeToString("no es PDF".getBytes())))) {
+            assertThrows(BusinessException.class,()->despachos.crear(new DespachoRequest(r.solicitudId(),r.cliente(),r.destino(),r.vehiculo(),r.conductor(),
+                r.fechaSalida(),r.fechaEntregaEstimada(),r.lotes(),r.horaSalida(),r.horaEntregaEstimada(),guia),usuario));
+        }
+        assertThrows(BusinessException.class,()->despachos.crear(new DespachoRequest(r.solicitudId(),r.cliente(),r.destino(),r.vehiculo(),r.conductor(),
+            r.fechaSalida(),r.fechaEntregaEstimada(),r.lotes(),java.time.LocalTime.of(18,0),java.time.LocalTime.of(8,0),r.guiaRemision()),usuario));
+        assertEquals(0,despachoRepo.count());
+        assertEquals(0,guias.count());
+        assertEquals(3L,((Number)despachos.disponibles().get(0).get("disponibles")).longValue());
     }
     @Test void recorridoCompletoConDosEntregasLiquidacionYPago() {
         OrdenRequest r=request(10);
@@ -103,6 +138,87 @@ class FlujosIntegracionTest {
         comisiones.pagar(id,"OPERACION-123",usuario); comisiones.pagar(id,"OPERACION-123",usuario);
         assertEquals("Pagado",comisiones.calcularFilas().get(0).get("estado"));
         assertTrue(historial.consultar(o.getId()).stream().anyMatch(h -> "completado".equals(h.get("estado"))));
+    }
+    @Test void comisionesIndependientesPorAreaConTarifasLiquidacionesYPagos() throws Exception {
+        LocalDate inicio=LocalDate.now().minusMonths(1);
+        catalogos.tarifa(null,new TarifaRequest(modelo.getId(),new BigDecimal("200.00"),new BigDecimal("5.00"),inicio,null,"carpinteria"));
+        catalogos.tarifa(null,new TarifaRequest(modelo.getId(),new BigDecimal("300.00"),new BigDecimal("5.00"),inicio,null,"cabeceras"));
+        assertEquals(3,tarifas.count());
+        OrdenResponse o=ordenes.crear(request(2),usuario);
+        Orden orden=ordenRepo.findById(o.getId()).orElseThrow(); orden.setEstado("completado"); ordenRepo.saveAndFlush(orden);
+        var tapiceria=comisiones.liquidar(o.getId(),"tapiceria",usuario);
+        var carpinteria=comisiones.liquidar(o.getId(),"carpinteria",usuario);
+        var cabeceras=comisiones.liquidar(o.getId(),"cabeceras",usuario);
+        assertEquals(3,liquidaciones.count());
+        assertEquals(new BigDecimal("10.49"),tapiceria.get("monto"));
+        assertEquals(new BigDecimal("20.00"),carpinteria.get("monto"));
+        assertEquals(new BigDecimal("30.00"),cabeceras.get("monto"));
+        assertEquals(carpinteria.get("liquidacionId"),comisiones.liquidar(o.getId(),"carpinteria",usuario).get("liquidacionId"));
+        comisiones.pagar((String)carpinteria.get("liquidacionId"),"PAGO-CARPINTERIA",usuario);
+        var mes=YearMonth.now();
+        assertEquals("Pagado",comisiones.calcularFilas(mes,"carpinteria").get(0).get("estado"));
+        assertEquals("Pendiente",comisiones.calcularFilas(mes,"tapiceria").get(0).get("estado"));
+        assertEquals("Pendiente",comisiones.calcularFilas(mes,"cabeceras").get(0).get("estado"));
+        try(var libro=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(new ReporteExcelService(comisiones).exportarReporteComisiones(mes,"carpinteria")))) {
+            assertTrue(libro.getSheetAt(0).getRow(1).getCell(0).getStringCellValue().contains("carpinteria"));
+            assertEquals(20.0,libro.getSheetAt(0).getRow(4).getCell(8).getNumericCellValue());
+            assertNull(libro.getSheetAt(0).getRow(5));
+        }
+    }
+    @Test void ochoSubareasConTarifasLiquidacionesYPagosIndependientes() throws Exception {
+        LocalDate inicio=LocalDate.now().minusMonths(1);
+        int numero=1;
+        for (String area:AreaComision.TODAS) {
+            for (String subarea:AreaComision.subareas(area)) {
+                if (!subarea.equals("tapiceria-1")) {
+                    catalogos.tarifa(null,new TarifaRequest(modelo.getId(),new BigDecimal(numero*100),new BigDecimal("5.00"),inicio,null,area,subarea));
+                }
+                numero++;
+            }
+        }
+        assertEquals(8,tarifas.count());
+        OrdenResponse o=ordenes.crear(request(2),usuario);
+        Orden orden=ordenRepo.findById(o.getId()).orElseThrow(); orden.setEstado("completado"); ordenRepo.saveAndFlush(orden);
+        Set<String> ids=new HashSet<>();
+        for (String area:AreaComision.TODAS) {
+            for (String subarea:AreaComision.subareas(area)) {
+                var fila=comisiones.liquidar(o.getId(),area,subarea,usuario);
+                assertEquals(subarea,fila.get("subarea"));
+                String id=(String)fila.get("liquidacionId");
+                ids.add(id);
+                assertEquals(id,comisiones.liquidar(o.getId(),area,subarea,usuario).get("liquidacionId"));
+                if (subarea.equals("carpinteria-cabeceras-2")) comisiones.pagar(id,"SUBAREA-PAGO",usuario);
+            }
+        }
+        assertEquals(8,ids.size()); assertEquals(8,liquidaciones.count());
+        for (String area:AreaComision.TODAS) {
+            for (String subarea:AreaComision.subareas(area)) {
+                var fila=comisiones.calcularFilas(YearMonth.now(),area,subarea).get(0);
+                assertEquals(subarea.equals("carpinteria-cabeceras-2")?"Pagado":"Pendiente",fila.get("estado"));
+            }
+        }
+        try(var libro=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(new ReporteExcelService(comisiones).exportarReporteComisiones(YearMonth.now(),"tapiceria","tapiceria-2")))) {
+            assertTrue(libro.getSheetAt(0).getRow(1).getCell(0).getStringCellValue().contains("tapiceria-2"));
+            assertEquals(20.0,libro.getSheetAt(0).getRow(4).getCell(8).getNumericCellValue());
+        }
+        assertThrows(BusinessException.class,()->comisiones.liquidar(o.getId(),"tapiceria","carpinteria-tarimas-1",usuario));
+    }
+    @Test void comisionSinTarifaDeSuAreaNoSeLiquida() {
+        OrdenResponse o=ordenes.crear(request(2),usuario);
+        Orden orden=ordenRepo.findById(o.getId()).orElseThrow(); orden.setEstado("completado"); ordenRepo.saveAndFlush(orden);
+        var fila=comisiones.calcularFilas(YearMonth.now(),"cabeceras").get(0);
+        assertEquals("Sin tarifa",fila.get("estado"));
+        assertFalse((Boolean)fila.get("puedeLiquidar"));
+        assertThrows(BusinessException.class,()->comisiones.liquidar(o.getId(),"cabeceras",usuario));
+        assertThrows(BusinessException.class,()->comisiones.calcularFilas(YearMonth.now(),"invalida"));
+        assertEquals(0,liquidaciones.count());
+    }
+    @Test void tarifaDeTapiceriaUnoNoSeAplicaADos() {
+        OrdenResponse o=ordenes.crear(request(2),usuario);
+        Orden orden=ordenRepo.findById(o.getId()).orElseThrow(); orden.setEstado("completado"); ordenRepo.saveAndFlush(orden);
+        assertEquals("Sin tarifa",comisiones.calcularFilas(YearMonth.now(),"tapiceria","tapiceria-2").get(0).get("estado"));
+        assertThrows(BusinessException.class,()->comisiones.liquidar(o.getId(),"tapiceria","tapiceria-2",usuario));
+        assertEquals(0,liquidaciones.count());
     }
     @Test void borradorParcialSePuedeRetomarCorregirYEliminar() {
         var vacio=new OrdenRequest(); vacio.setObservaciones("Pendiente de definir producto");

@@ -30,6 +30,16 @@ class SeguridadApiTest {
     @MockitoBean ProduccionService produccion;
     @MockitoBean DespachoService despachos;
 
+    @Test void guiaPdfRequiereSesionYSeEntregaComoDocumento() throws Exception {
+        mvc.perform(get("/api/prueba/despachos/DS-1/guia-remision")).andExpect(status().isUnauthorized());
+        var guia=new com.latin.dream.erp.domain.entity.GuiaRemision();
+        guia.setCodigo("DS-1"); guia.setContenido("%PDF-1.4\n%%EOF".getBytes());
+        when(despachos.obtenerGuia("DS-1")).thenReturn(guia);
+        mvc.perform(get("/api/prueba/despachos/DS-1/guia-remision").with(user("chofer").authorities(() -> "conductor")))
+            .andExpect(status().isOk()).andExpect(content().contentType("application/pdf"))
+            .andExpect(header().string("Cache-Control","no-store")).andExpect(content().bytes(guia.getContenido()));
+    }
+
     @Test void anonimoNoLeeNiModificaDatos() throws Exception {
         mvc.perform(get("/api/prueba/ordenes")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/prueba/ordenes/borrador").contentType("application/json").content("{}"))

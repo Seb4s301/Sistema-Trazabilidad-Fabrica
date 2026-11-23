@@ -3,10 +3,12 @@ import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
-@Entity @Table(name="liquidaciones_comision") @Getter @Setter @NoArgsConstructor
+@Entity @Table(name="liquidaciones_comision", uniqueConstraints=@UniqueConstraint(name="uq_liquidaciones_orden_subarea",columnNames={"orden_id","area","subarea"})) @Getter @Setter @NoArgsConstructor
 public class LiquidacionComision {
     @Id @GeneratedValue(strategy=GenerationType.UUID) private String id;
-    @OneToOne(fetch=FetchType.LAZY) @JoinColumn(name="orden_id",nullable=false,unique=true) private Orden orden;
+    @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="orden_id",nullable=false) private Orden orden;
+    @Column(nullable=false,length=20) private String area = AreaComision.TAPICERIA;
+    @Column(nullable=false,length=30) private String subarea = "tapiceria-1";
     @Column(nullable=false,length=7) private String periodo;
     @Column(nullable=false,length=100) private String modelo;
     @Column(nullable=false,length=50) private String categoria;

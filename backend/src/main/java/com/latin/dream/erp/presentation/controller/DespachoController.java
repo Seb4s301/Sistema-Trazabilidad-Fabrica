@@ -30,6 +30,16 @@ public class DespachoController {
     }
     @GetMapping("/lotes-disponibles")
     public ResponseEntity<?> disponibles() { return ResponseEntity.ok(despachoService.disponibles()); }
+
+    @GetMapping(value="/{codigo}/guia-remision",produces="application/pdf")
+    public ResponseEntity<byte[]> guia(@PathVariable String codigo) {
+        var guia=despachoService.obtenerGuia(codigo);
+        return ResponseEntity.ok()
+            .header("Content-Disposition","inline; filename=\"guia-remision.pdf\"")
+            .header("Cache-Control","no-store")
+            .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+            .body(guia.getContenido());
+    }
     @PostMapping
     public ResponseEntity<?> crear(@jakarta.validation.Valid @RequestBody com.latin.dream.erp.application.dto.DespachoRequest request,
             @com.latin.dream.erp.crosscutting.annotation.UsuarioActual com.latin.dream.erp.domain.entity.Usuario usuario) {

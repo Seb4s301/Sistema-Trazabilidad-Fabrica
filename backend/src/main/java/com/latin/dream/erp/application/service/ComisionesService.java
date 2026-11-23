@@ -30,10 +30,13 @@ public class ComisionesService {
 
     // Las estimaciones se congelan al liquidar una orden totalmente entregada.
     public List<Map<String,Object>> calcularFilas() { return calcularFilas(YearMonth.now()); }
-    public List<Map<String, Object>> calcularFilas(YearMonth periodo) {
+    public List<Map<String, Object>> calcularFilas(YearMonth periodo) { return calcularFilas(periodo, AreaComision.TAPICERIA); }
+    public List<Map<String, Object>> calcularFilas(YearMonth periodo, String area) { return calcularFilas(periodo, area, null); }
+    public List<Map<String, Object>> calcularFilas(YearMonth periodo, String area, String subarea) {
+        String seleccion = AreaComision.validarSubarea(area, subarea);
         LocalDate inicio = periodo.atDay(1);
         Map<String,LiquidacionComision> porOrden=new HashMap<>();
-        liquidaciones.findByPeriodo(periodo.toString()).forEach(l -> porOrden.put(l.getOrden().getId(),l));
+        liquidaciones.findByPeriodo(periodo.toString()).stream().filter(l -> area.equals(l.getArea()) && seleccion.equals(l.getSubarea())).forEach(l -> porOrden.put(l.getOrden().getId(),l));
         LocalDate fin = inicio.plusMonths(1);
         List<PrecioComision> precios = precioRepository.findAll();
         List<Map<String, Object>> filas = new ArrayList<>();
@@ -42,6 +45,7 @@ public class ComisionesService {
             LocalDate fecha = orden.getCreadoEn().toLocalDate();
             if (fecha.isBefore(inicio) || !fecha.isBefore(fin)) continue;
             PrecioComision tarifa = precios.stream()
+                .filter(p -> area.equals(p.getArea()) && seleccion.equals(p.getSubarea()))
                 .filter(p -> p.getModelo().getId().equals(orden.getModelo().getId()))
                 .filter(p -> p.getCategoria().equals(orden.getModelo().getCategoria()))
                 .filter(p -> !p.getVigenteDesde().isAfter(fecha)
@@ -53,6 +57,8 @@ public class ComisionesService {
                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
             Map<String, Object> fila = new LinkedHashMap<>();
             fila.put("ordenId",orden.getId());
+            fila.put("area",area);
+            fila.put("subarea",seleccion);
             fila.put("liquidacionId",null);
             fila.put("puedeLiquidar", "completado".equals(orden.getEstado()) && tarifa!=null);
             fila.put("referenciaPago",null);
@@ -78,8 +84,10 @@ public class ComisionesService {
     }
 
     public Map<String,Object> getComisionesData() { return getComisionesData(YearMonth.now()); }
-    public Map<String, Object> getComisionesData(YearMonth mes) {
-        List<Map<String, Object>> filas = calcularFilas(mes);
+    public Map<String, Object> getComisionesData(YearMonth mes) { return getComisionesData(mes, AreaComision.TAPICERIA); }
+    public Map<String, Object> getComisionesData(YearMonth mes, String area) { return getComisionesData(mes, area, null); }
+    public Map<String, Object> getComisionesData(YearMonth mes, String area, String subarea) {
+        List<Map<String, Object>> filas = calcularFilas(mes, area, subarea);
         BigDecimal total = BigDecimal.ZERO;
         int unidades = 0;
         Map<String, BigDecimal> modelos = new TreeMap<>();
@@ -105,19 +113,24 @@ public class ComisionesService {
     }
 
     @Transactional
-    public Map<String,Object> liquidar(String ordenId,Usuario usuario) {
+    public Map<String,Object> liquidar(String ordenId,Usuario usuario) { return liquidar(ordenId, AreaComision.TAPICERIA, usuario); }
+    @Transactional
+    public Map<String,Object> liquidar(String ordenId,String area,Usuario usuario) { return liquidar(ordenId,area,null,usuario); }
+    @Transactional
+    public Map<String,Object> liquidar(String ordenId,String area,String subarea,Usuario usuario) {
+        String seleccion = AreaComision.validarSubarea(area,subarea);
         Orden o=ordenRepository.bloquearPorId(ordenId).orElseThrow(() -> new BusinessException("ORDEN_NO_ENCONTRADA","La orden no existe"));
-        var previa=liquidaciones.findByOrdenId(ordenId);
+        var previa=liquidaciones.findByOrdenIdAndAreaAndSubarea(ordenId,area,seleccion);
         YearMonth mes=YearMonth.from(o.getCreadoEn());
-        if (previa.isPresent()) return calcularFilas(mes).stream().filter(f -> ordenId.equals(f.get("ordenId"))).findFirst().orElseThrow();
+        if (previa.isPresent()) return calcularFilas(mes,area,seleccion).stream().filter(f -> ordenId.equals(f.get("ordenId"))).findFirst().orElseThrow();
         if (!"completado".equals(o.getEstado())) throw new BusinessException("ENTREGA_PENDIENTE","La orden debe estar totalmente entregada antes de liquidar");
-        Map<String,Object> f=calcularFilas(mes).stream().filter(d -> ordenId.equals(d.get("ordenId"))).findFirst().orElseThrow();
+        Map<String,Object> f=calcularFilas(mes,area,seleccion).stream().filter(d -> ordenId.equals(d.get("ordenId"))).findFirst().orElseThrow();
         if ("Sin tarifa".equals(f.get("estado"))) throw new BusinessException("TARIFA_REQUERIDA","Registra una tarifa vigente para la fecha de la orden");
-        LiquidacionComision l=new LiquidacionComision(); l.setOrden(o); l.setPeriodo(mes.toString()); l.setModelo((String)f.get("modelo"));
+        LiquidacionComision l=new LiquidacionComision(); l.setOrden(o); l.setArea(area); l.setSubarea(seleccion); l.setPeriodo(mes.toString()); l.setModelo((String)f.get("modelo"));
         l.setCategoria((String)f.get("categoria")); l.setRelleno((String)f.get("relleno")); l.setUnidades((Integer)f.get("unidades"));
         l.setPrecioBase((BigDecimal)f.get("precioBase")); l.setPorcentaje((BigDecimal)f.get("porcentaje")); l.setMonto((BigDecimal)f.get("monto"));
         l.setLiquidadoEn(java.time.LocalDateTime.now()); l.setLiquidadoPor(usuario); liquidaciones.saveAndFlush(l);
-        return calcularFilas(mes).stream().filter(d -> ordenId.equals(d.get("ordenId"))).findFirst().orElseThrow();
+        return calcularFilas(mes,area,seleccion).stream().filter(d -> ordenId.equals(d.get("ordenId"))).findFirst().orElseThrow();
     }
     @Transactional
     public void pagar(String id,String referencia,Usuario usuario) {
