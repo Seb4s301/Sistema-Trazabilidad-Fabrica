@@ -8,7 +8,22 @@
     {
       "name": "jwt.expiration",
       "type": "java.lang.Long",
-      "description": "Duración del token JWT en milisegundos."
+      "description": "Duración del access token JWT en milisegundos (por defecto 1 h)."
+    },
+    {
+      "name": "jwt.refresh-expiration",
+      "type": "java.lang.Long",
+      "description": "Duración del refresh token JWT en milisegundos (por defecto 7 días)."
+    },
+    {
+      "name": "jwt.issuer",
+      "type": "java.lang.String",
+      "description": "Claim iss emitido y exigido en cada JWT."
+    },
+    {
+      "name": "jwt.audience",
+      "type": "java.lang.String",
+      "description": "Claim aud emitido y exigido en cada JWT."
     },
     {
       "name": "api.prefix",

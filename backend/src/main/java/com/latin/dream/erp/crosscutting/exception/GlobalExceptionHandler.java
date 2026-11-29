@@ -20,6 +20,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorRespuesta> manejarBusinessException(BusinessException ex) {
         ErrorRespuesta error = new ErrorRespuesta(ex.getCodigo(), ex.getMessage());
         HttpStatus estado = ex.getCodigo().equals("CREDENCIALES_INVALIDAS") || ex.getCodigo().equals("USUARIO_INACTIVO")
+            || ex.getCodigo().equals("SESION_INVALIDA")
             ? HttpStatus.UNAUTHORIZED : ex.getCodigo().endsWith("NO_ENCONTRADA") || ex.getCodigo().endsWith("NO_ENCONTRADO")
             ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST;
         return ResponseEntity.status(estado).body(error);

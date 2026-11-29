@@ -3,9 +3,10 @@ import { Component, OnInit, inject } from '@angular/core';
 import { DespachosService, DespachosData, Despacho } from '../../core/services/despachos.service';
 
 @Component({
-  selector: 'app-despacho',
-  templateUrl: './despacho.component.html',
-  styleUrls: ['./despacho.component.scss']
+    selector: 'app-despacho',
+    templateUrl: './despacho.component.html',
+    styleUrls: ['./despacho.component.scss'],
+    standalone: false
 })
 export class DespachoComponent implements OnInit {
 

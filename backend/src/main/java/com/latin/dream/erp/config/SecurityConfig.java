@@ -68,7 +68,7 @@ public class SecurityConfig implements WebMvcConfigurer {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(org.springframework.http.HttpMethod.POST, apiPrefix + "/auth/login").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, apiPrefix + "/auth/login", apiPrefix + "/auth/refresh").permitAll()
                 .requestMatchers(apiPrefix + "/administracion/**").hasAnyAuthority("gerente", "supervisora")
                 .requestMatchers(org.springframework.http.HttpMethod.POST, apiPrefix + "/comisiones/**").hasAnyAuthority("gerente", "supervisora", "contabilidad", "caja_chica")
                 .requestMatchers(org.springframework.http.HttpMethod.POST, apiPrefix + "/despachos/**").hasAnyAuthority("gerente", "supervisora", "conductor")

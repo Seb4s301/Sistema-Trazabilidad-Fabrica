@@ -1,114 +1,137 @@
-<div *ngIf="errorCarga" class="alert alert-danger" role="alert">{{ errorCarga }}</div>
+@if (errorCarga) {
+  <div class="alert alert-danger" role="alert">{{ errorCarga }}</div>
+}
 <div class="page-header d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
   <div>
     <div class="eyebrow mb-1">ÓRDENES DE FABRICACIÓN</div>
     <h1 class="page-title">Órdenes</h1>
     <p class="page-subtitle">Gestiona y consulta las órdenes de producción.</p>
   </div>
-  <a *ngIf="authService.puedeCrearOrden()" routerLink="/ordenes/nueva" class="btn btn-ld-gold">+ Nueva orden</a>
+  @if (authService.puedeCrearOrden()) {
+    <a routerLink="/ordenes/nueva" class="btn btn-ld-gold">+ Nueva orden</a>
+  }
 </div>
 
 <!-- Filtros -->
 <div class="filter-bar d-flex flex-wrap gap-2 mb-4">
   <input type="text" class="form-control search-input" placeholder="Buscar por orden o modelo"
-         [(ngModel)]="busqueda">
+    [(ngModel)]="busqueda">
 
-  <select class="form-select filter-select" [(ngModel)]="filtroEstado" (change)="onFiltroCambio()">
-    <option value="">Todos los estados</option>
-    <option value="borrador">Borrador</option>
-    <option value="pendiente_corte">Pendiente de corte</option>
-    <option value="en_proceso">En proceso</option>
-    <option value="calidad">En calidad</option>
-    <option value="listo_despacho">Listo para despacho</option>
-    <option value="completado">Completado</option>
-    <option value="cancelado">Cancelado</option>
-  </select>
+    <select class="form-select filter-select" [(ngModel)]="filtroEstado" (change)="onFiltroCambio()">
+      <option value="">Todos los estados</option>
+      <option value="borrador">Borrador</option>
+      <option value="pendiente_corte">Pendiente de corte</option>
+      <option value="en_proceso">En proceso</option>
+      <option value="calidad">En calidad</option>
+      <option value="listo_despacho">Listo para despacho</option>
+      <option value="completado">Completado</option>
+      <option value="cancelado">Cancelado</option>
+    </select>
 
-  <select class="form-select filter-select" [(ngModel)]="filtroPrioridad" (change)="onFiltroCambio()">
-    <option value="">Toda prioridad</option>
-    <option value="Alta">Alta</option>
-    <option value="Normal">Normal</option>
-    <option value="Baja">Baja</option>
-  </select>
-</div>
-
-<!-- Estado de carga -->
-<div *ngIf="cargando" class="text-center py-4">
-  <div class="spinner-border text-primary" role="status">
-    <span class="visually-hidden">Cargando...</span>
-  </div>
-</div>
-
-<!-- Tabla (escritorio) -->
-<div class="card ld-card d-none d-md-block" *ngIf="!cargando">
-  <div class="table-responsive">
-    <table class="table ld-table align-middle mb-0">
-      <thead>
-        <tr>
-          <th>Orden</th>
-          <th>Modelo</th>
-          <th>Cantidad</th>
-          <th>Prioridad</th>
-          <th>Estado</th>
-          <th>Lote</th>
-          <th>Entrega</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let o of ordenesFiltradas">
-          <td class="cell-strong">{{ o.numero }}</td>
-          <td>
-            <div>{{ o.modelo }}</div>
-            <div class="cell-muted">{{ o.categoria }}</div>
-          </td>
-          <td>{{ o.cantidad }}</td>
-          <td><span class="pill" [ngClass]="clasePrioridad(o.prioridad)"><span class="pill-dot"></span>{{ o.prioridad }}</span></td>
-          <td><span class="pill" [ngClass]="'pill-' + estadoDe(o).clase"><span class="pill-dot"></span>{{ estadoDe(o).label }}</span></td>
-          <td class="cell-muted">{{ o.lote }}</td>
-          <td>{{ o.entrega }}
-            <button class="btn btn-sm btn-outline-dark" (click)="verHistorial(o)">Detalle e historial</button>
-            <ng-container *ngIf="o.estado === 'borrador' && authService.puedeCrearOrden()">
-              <a class="btn btn-sm btn-outline-dark" [routerLink]="['/ordenes', o.numero, 'editar']">Editar</a>
-              <button class="btn btn-sm btn-outline-danger" (click)="eliminar(o)">Eliminar</button>
-            </ng-container>
-    <button *ngIf="o.estado === 'borrador' && authService.puedeCrearOrden()" class="btn btn-sm btn-outline-dark" (click)="confirmar(o)">Confirmar borrador</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <select class="form-select filter-select" [(ngModel)]="filtroPrioridad" (change)="onFiltroCambio()">
+      <option value="">Toda prioridad</option>
+      <option value="Alta">Alta</option>
+      <option value="Normal">Normal</option>
+      <option value="Baja">Baja</option>
+    </select>
   </div>
 
-  <div *ngIf="ordenesFiltradas.length === 0" class="empty-state">
-    <p>Sin órdenes para este filtro</p>
-  </div>
-</div>
-
-<!-- Tarjetas (móvil) -->
-<div class="order-cards d-md-none" *ngIf="!cargando">
-  <div class="order-card" *ngFor="let o of ordenesFiltradas">
-    <div class="order-card-top d-flex justify-content-between align-items-start">
-      <div>
-        <div class="cell-strong">{{ o.numero }}</div>
-        <div class="cell-muted">{{ o.modelo }} · {{ o.categoria }}</div>
+  <!-- Estado de carga -->
+  @if (cargando) {
+    <div class="text-center py-4">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Cargando...</span>
       </div>
-      <span class="pill" [ngClass]="'pill-' + estadoDe(o).clase"><span class="pill-dot"></span>{{ estadoDe(o).label }}</span>
     </div>
-    <div class="order-card-grid">
-      <div><span class="lbl">Cantidad</span><span class="val">{{ o.cantidad }}</span></div>
-      <div><span class="lbl">Prioridad</span><span class="val">{{ o.prioridad }}</span></div>
-      <div><span class="lbl">Lote</span><span class="val">{{ o.lote }}</span></div>
-      <div><span class="lbl">Entrega</span><span class="val">{{ o.entrega }}</span></div>
-    </div>
-    <button class="btn btn-sm btn-outline-dark" (click)="verHistorial(o)">Detalle e historial</button>
-            <ng-container *ngIf="o.estado === 'borrador' && authService.puedeCrearOrden()">
-              <a class="btn btn-sm btn-outline-dark" [routerLink]="['/ordenes', o.numero, 'editar']">Editar</a>
-              <button class="btn btn-sm btn-outline-danger" (click)="eliminar(o)">Eliminar</button>
-            </ng-container>
-    <button *ngIf="o.estado === 'borrador' && authService.puedeCrearOrden()" class="btn btn-sm btn-outline-dark" (click)="confirmar(o)">Confirmar borrador</button>
-  </div>
-  <div *ngIf="ordenesFiltradas.length === 0" class="empty-state text-center">
-    <p>Sin órdenes para este filtro</p>
-  </div>
-</div>
+  }
 
-<app-historial *ngIf="detalle" [titulo]="detalle.numero + (historialDeLote ? ' · Fabricación' : ' · Orden')" [alternativa]="detalle.loteId ? (historialDeLote ? 'Ver movimientos de la orden' : 'Ver trazabilidad de fabricación') : ''" (alternar)="cambiarHistorial()" [observaciones]="detalle.observaciones || ''" [items]="movimientos" [cargando]="historialCargando" [error]="historialError" (cerrado)="detalle = null"></app-historial>
+  <!-- Tabla (escritorio) -->
+  @if (!cargando) {
+    <div class="card ld-card d-none d-md-block">
+      <div class="table-responsive">
+        <table class="table ld-table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Orden</th>
+              <th>Modelo</th>
+              <th>Cantidad</th>
+              <th>Prioridad</th>
+              <th>Estado</th>
+              <th>Lote</th>
+              <th>Entrega</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (o of ordenesFiltradas; track o) {
+              <tr>
+                <td class="cell-strong">{{ o.numero }}</td>
+                <td>
+                  <div>{{ o.modelo }}</div>
+                  <div class="cell-muted">{{ o.categoria }}</div>
+                </td>
+                <td>{{ o.cantidad }}</td>
+                <td><span class="pill" [ngClass]="clasePrioridad(o.prioridad)"><span class="pill-dot"></span>{{ o.prioridad }}</span></td>
+                <td><span class="pill" [ngClass]="'pill-' + estadoDe(o).clase"><span class="pill-dot"></span>{{ estadoDe(o).label }}</span></td>
+                <td class="cell-muted">{{ o.lote }}</td>
+                <td>{{ o.entrega }}
+                  <button class="btn btn-sm btn-outline-dark" (click)="verHistorial(o)">Detalle e historial</button>
+                  @if (o.estado === 'borrador' && authService.puedeCrearOrden()) {
+                    <a class="btn btn-sm btn-outline-dark" [routerLink]="['/ordenes', o.numero, 'editar']">Editar</a>
+                    <button class="btn btn-sm btn-outline-danger" (click)="eliminar(o)">Eliminar</button>
+                  }
+                  @if (o.estado === 'borrador' && authService.puedeCrearOrden()) {
+                    <button class="btn btn-sm btn-outline-dark" (click)="confirmar(o)">Confirmar borrador</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (ordenesFiltradas.length === 0) {
+        <div class="empty-state">
+          <p>Sin órdenes para este filtro</p>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Tarjetas (móvil) -->
+  @if (!cargando) {
+    <div class="order-cards d-md-none">
+      @for (o of ordenesFiltradas; track o) {
+        <div class="order-card">
+          <div class="order-card-top d-flex justify-content-between align-items-start">
+            <div>
+              <div class="cell-strong">{{ o.numero }}</div>
+              <div class="cell-muted">{{ o.modelo }} · {{ o.categoria }}</div>
+            </div>
+            <span class="pill" [ngClass]="'pill-' + estadoDe(o).clase"><span class="pill-dot"></span>{{ estadoDe(o).label }}</span>
+          </div>
+          <div class="order-card-grid">
+            <div><span class="lbl">Cantidad</span><span class="val">{{ o.cantidad }}</span></div>
+            <div><span class="lbl">Prioridad</span><span class="val">{{ o.prioridad }}</span></div>
+            <div><span class="lbl">Lote</span><span class="val">{{ o.lote }}</span></div>
+            <div><span class="lbl">Entrega</span><span class="val">{{ o.entrega }}</span></div>
+          </div>
+          <button class="btn btn-sm btn-outline-dark" (click)="verHistorial(o)">Detalle e historial</button>
+          @if (o.estado === 'borrador' && authService.puedeCrearOrden()) {
+            <a class="btn btn-sm btn-outline-dark" [routerLink]="['/ordenes', o.numero, 'editar']">Editar</a>
+            <button class="btn btn-sm btn-outline-danger" (click)="eliminar(o)">Eliminar</button>
+          }
+          @if (o.estado === 'borrador' && authService.puedeCrearOrden()) {
+            <button class="btn btn-sm btn-outline-dark" (click)="confirmar(o)">Confirmar borrador</button>
+          }
+        </div>
+      }
+      @if (ordenesFiltradas.length === 0) {
+        <div class="empty-state text-center">
+          <p>Sin órdenes para este filtro</p>
+        </div>
+      }
+    </div>
+  }
+
+  @if (detalle) {
+    <app-historial [titulo]="detalle.numero + (historialDeLote ? ' · Fabricación' : ' · Orden')" [alternativa]="detalle.loteId ? (historialDeLote ? 'Ver movimientos de la orden' : 'Ver trazabilidad de fabricación') : ''" (alternar)="cambiarHistorial()" [observaciones]="detalle.observaciones || ''" [items]="movimientos" [cargando]="historialCargando" [error]="historialError" (cerrado)="detalle = null"></app-historial>
+  }

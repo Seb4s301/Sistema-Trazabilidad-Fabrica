@@ -37,12 +37,24 @@
   </div>
 </header>
 
-<section *ngIf="alertasAbiertas" class="card p-3 position-fixed" style="right:1rem;top:4rem;z-index:1040;max-width:360px" aria-label="Alertas de planta">
-<div class="d-flex justify-content-between"><strong>Alertas de planta</strong><button class="btn btn-sm" (click)="alertasAbiertas=false" aria-label="Cerrar alertas">×</button></div>
-<p *ngIf="cargandoAlertas">Consultando…</p><p *ngIf="errorAlertas" role="alert">{{errorAlertas}}</p><p *ngIf="!cargandoAlertas && !errorAlertas && !alertas.length">No hay alertas de retraso.</p>
-<a class="py-2" *ngFor="let a of alertas" [routerLink]="a.ruta" (click)="alertasAbiertas=false">{{a.texto}}</a>
-</section>
+@if (alertasAbiertas) {
+  <section class="card p-3 position-fixed" style="right:1rem;top:4rem;z-index:1040;max-width:360px" aria-label="Alertas de planta">
+    <div class="d-flex justify-content-between"><strong>Alertas de planta</strong><button class="btn btn-sm" (click)="alertasAbiertas=false" aria-label="Cerrar alertas">×</button></div>
+    @if (cargandoAlertas) {
+      <p>Consultando…</p>
+      }@if (errorAlertas) {
+      <p role="alert">{{errorAlertas}}</p>
+      }@if (!cargandoAlertas && !errorAlertas && !alertas.length) {
+      <p>No hay alertas de retraso.</p>
+    }
+    @for (a of alertas; track a) {
+      <a class="py-2" [routerLink]="a.ruta" (click)="alertasAbiertas=false">{{a.texto}}</a>
+    }
+  </section>
+}
 
-<form *ngIf="busquedaAbierta" class="card p-3 position-fixed" style="left:1rem;right:1rem;top:4rem;z-index:1050" (ngSubmit)="buscar()">
-<label>Buscar órdenes<input class="form-control" name="busquedaMovil" [(ngModel)]="busqueda" placeholder="Número de orden o modelo"></label><div class="d-flex gap-2 mt-2"><button class="btn btn-ld-gold">Buscar</button><button class="btn btn-outline-dark" type="button" (click)="busquedaAbierta=false">Cerrar</button></div>
-</form>
+@if (busquedaAbierta) {
+  <form class="card p-3 position-fixed" style="left:1rem;right:1rem;top:4rem;z-index:1050" (ngSubmit)="buscar()">
+    <label>Buscar órdenes<input class="form-control" name="busquedaMovil" [(ngModel)]="busqueda" placeholder="Número de orden o modelo"></label><div class="d-flex gap-2 mt-2"><button class="btn btn-ld-gold">Buscar</button><button class="btn btn-outline-dark" type="button" (click)="busquedaAbierta=false">Cerrar</button></div>
+  </form>
+}

@@ -5,11 +5,10 @@ import { Subscription } from 'rxjs';
 import { Despacho, DespachosService } from '../../core/services/despachos.service';
 
 @Component({
-  selector: 'app-detalle-despacho-modal',
-  standalone: true,
-  imports: [CommonModule],
-  templateUrl: './detalle-despacho-modal.component.html',
-  styleUrls: ['../../shared/modal.scss', './detalle-despacho-modal.component.scss']
+    selector: 'app-detalle-despacho-modal',
+    imports: [CommonModule],
+    templateUrl: './detalle-despacho-modal.component.html',
+    styleUrls: ['../../shared/modal.scss', './detalle-despacho-modal.component.scss']
 })
 export class DetalleDespachoModalComponent implements AfterViewInit, OnDestroy {
   private servicio = inject(DespachosService);

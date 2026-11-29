@@ -8,8 +8,16 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 @Service @Transactional
 public class CatalogoGestionService {
-    private final ModeloRepository modelos; private final PrecioComisionRepository tarifas; private final OrdenRepository ordenes;
-    public CatalogoGestionService(ModeloRepository modelos,PrecioComisionRepository tarifas,OrdenRepository ordenes) { this.modelos=modelos; this.tarifas=tarifas; this.ordenes=ordenes; }
+    private final ModeloRepository modelos; private final PrecioComisionRepository tarifas; private final OrdenRepository ordenes; private final UsuarioRepository usuarios;
+    public CatalogoGestionService(ModeloRepository modelos,PrecioComisionRepository tarifas,OrdenRepository ordenes,UsuarioRepository usuarios) { this.modelos=modelos; this.tarifas=tarifas; this.ordenes=ordenes; this.usuarios=usuarios; }
+    /** A-03: listado de usuarios solo para administración (gerente/supervisora), sin correo ni credenciales. */
+    @Transactional(readOnly=true) public List<Map<String,Object>> usuarios() {
+        return usuarios.findAllByOrderByNombreAsc().stream().map(u -> {
+            Map<String,Object> m=new LinkedHashMap<>();
+            m.put("id",u.getId()); m.put("nombre",u.getNombre()); m.put("rol",u.getRol()); m.put("turno",u.getTurno()); m.put("activo",u.getActivo());
+            return m;
+        }).toList();
+    }
     @Transactional(readOnly=true) public Map<String,Object> listar() {
         return Map.of("modelos",modelos.findAll().stream().map(this::modeloDto).toList(),"tarifas",tarifas.findAll().stream().map(this::tarifaDto).toList());
     }

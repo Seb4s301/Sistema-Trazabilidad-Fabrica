@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
     rol VARCHAR(50) NOT NULL, -- gerente, supervisora, vendedora, encargado_area, contabilidad, caja_chica, conductor
     turno VARCHAR(20),        -- Turno A / Turno B
     activo BOOLEAN NOT NULL DEFAULT TRUE,
+    token_version INTEGER NOT NULL DEFAULT 0, -- A-02: revocación de JWT (claim "ver")
     creado_en TIMESTAMP NOT NULL DEFAULT LOCALTIMESTAMP,
     actualizado_en TIMESTAMP NOT NULL DEFAULT LOCALTIMESTAMP
 );
@@ -138,6 +139,9 @@ CREATE INDEX IF NOT EXISTS idx_usuarios_correo ON usuarios(correo);
 -- ============================================================================
 -- Formato de error de la API: { "codigo": "...", "mensaje": "..." } en español
 -- ============================================================================
+
+-- A-02 (seguridad): versión de sesión por usuario. Incrementarla invalida todos sus JWT previos.
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
 
 -- Evolución compatible: borradores parciales y solicitudes idempotentes.
 ALTER TABLE ordenes ALTER COLUMN modelo_id DROP NOT NULL;

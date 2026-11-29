@@ -5,13 +5,27 @@ import io.jsonwebtoken.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.util.Date;
+import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * Servicio de infraestructura: generación y extracción de claims del JWT.
+ * Servicio de infraestructura: generación y validación de JWT.
+ *
+ * <ul>
+ *   <li>A-01: todo token lleva {@code iss} y {@code aud}, y el parser los exige.</li>
+ *   <li>A-02: todo token lleva {@code ver} (= {@code usuarios.token_version}). Al hacer logout
+ *       la versión sube y cualquier token anterior (access o refresh) deja de ser válido.</li>
+ *   <li>{@code typ} distingue el access token (corto) del refresh token (largo): un refresh
+ *       token nunca sirve para llamar a la API y un access token nunca sirve para refrescar.</li>
+ * </ul>
  */
 @Service
 public class JwtService {
+
+    public static final String CLAIM_VERSION = "ver";
+    public static final String CLAIM_TIPO = "typ";
+    public static final String TIPO_ACCESS = "access";
+    public static final String TIPO_REFRESH = "refresh";
 
     @Autowired
     private JwtConfig jwtConfig;
@@ -29,33 +43,74 @@ public class JwtService {
         return claimsResolver.apply(claims);
     }
 
+    /**
+     * Verifica firma, expiración, emisor y audiencia. Lanza JwtException si algo no coincide.
+     */
     private Claims extraerTodosLosClaims(String token) {
         // jjwt 0.12.x: Jwts.parser() devuelve JwtParserBuilder (parserBuilder() fue eliminado)
         return Jwts.parser()
             .verifyWith(jwtConfig.secretKey())
+            .requireIssuer(jwtConfig.getIssuer())
+            .requireAudience(jwtConfig.getAudience())
             .build()
             .parseSignedClaims(token)
             .getPayload();
     }
 
-    private Boolean estaExpirado(String token) {
-        return extraerExpiracion(token).before(new Date());
-    }
-
     public String generarToken(Usuario usuario) {
-        return Jwts.builder()
-            .subject(usuario.getCorreo())
+        return construir(usuario, TIPO_ACCESS, jwtConfig.getExpiration())
             .claim("rol", usuario.getRol())
             .claim("nombre", usuario.getNombre())
             .claim("turno", usuario.getTurno())
-            .issuedAt(new Date(System.currentTimeMillis()))
-            .expiration(new Date(System.currentTimeMillis() + jwtConfig.getExpiration()))
-            .signWith(jwtConfig.secretKey())
             .compact();
     }
 
+    public String generarRefreshToken(Usuario usuario) {
+        return construir(usuario, TIPO_REFRESH, jwtConfig.getRefreshExpiration()).compact();
+    }
+
+    private JwtBuilder construir(Usuario usuario, String tipo, long duracionMs) {
+        long ahora = System.currentTimeMillis();
+        return Jwts.builder()
+            .id(UUID.randomUUID().toString())
+            .issuer(jwtConfig.getIssuer())
+            .audience().add(jwtConfig.getAudience()).and()
+            .subject(usuario.getCorreo())
+            .claim(CLAIM_TIPO, tipo)
+            .claim(CLAIM_VERSION, versionDe(usuario))
+            .issuedAt(new Date(ahora))
+            .expiration(new Date(ahora + duracionMs))
+            .signWith(jwtConfig.secretKey());
+    }
+
+    /** Access token válido para este usuario: mismo correo, tipo access y versión vigente. */
     public boolean esValido(String token, Usuario usuarioDetails) {
-        final String username = extraerUsername(token);
-        return (username.equals(usuarioDetails.getCorreo())) && !estaExpirado(token);
+        return esValidoParaTipo(token, usuarioDetails, TIPO_ACCESS);
+    }
+
+    /** Refresh token válido para este usuario: mismo correo, tipo refresh y versión vigente. */
+    public boolean esRefreshValido(String token, Usuario usuario) {
+        return esValidoParaTipo(token, usuario, TIPO_REFRESH);
+    }
+
+    private boolean esValidoParaTipo(String token, Usuario usuario, String tipoEsperado) {
+        try {
+            Claims claims = extraerTodosLosClaims(token);
+            Object version = claims.get(CLAIM_VERSION);
+            return usuario.getCorreo().equals(claims.getSubject())
+                && tipoEsperado.equals(claims.get(CLAIM_TIPO, String.class))
+                && version instanceof Number n && n.intValue() == versionDe(usuario)
+                && claims.getExpiration().after(new Date());
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    public long getExpiracionAccessSegundos() {
+        return jwtConfig.getExpiration() / 1000;
+    }
+
+    private static int versionDe(Usuario usuario) {
+        return usuario.getTokenVersion() == null ? 0 : usuario.getTokenVersion();
     }
 }

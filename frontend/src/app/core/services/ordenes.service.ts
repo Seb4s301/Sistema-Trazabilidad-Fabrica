@@ -64,7 +64,7 @@ export interface Catalogos {
   modelos: Modelo[];
   dimensiones: Dimension[];
   rellenos: Relleno[];
-  usuarios: any[];
+  // A-03: el catálogo general ya no expone usuarios (ver GET /administracion/usuarios).
 }
 
 @Injectable({ providedIn: 'root' })

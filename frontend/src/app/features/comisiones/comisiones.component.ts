@@ -2,9 +2,10 @@ import { Component, OnInit, inject } from '@angular/core';
 import { ComisionesService, ComisionesData, ComisionFila, DistribucionItem, AreaComision, AREAS_COMISION } from '../../core/services/comisiones.service';
 
 @Component({
-  selector: 'app-comisiones',
-  templateUrl: './comisiones.component.html',
-  styleUrls: ['./comisiones.component.scss']
+    selector: 'app-comisiones',
+    templateUrl: './comisiones.component.html',
+    styleUrls: ['./comisiones.component.scss'],
+    standalone: false
 })
 export class ComisionesComponent implements OnInit {
 

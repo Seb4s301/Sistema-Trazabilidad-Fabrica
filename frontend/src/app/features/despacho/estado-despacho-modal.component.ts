@@ -1,47 +1,50 @@
 import { Component, OnChanges, inject, Output, EventEmitter, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { FormsModule } from '@angular/forms';
 import { DespachosService, Despacho } from '../../core/services/despachos.service';
 
 @Component({
-  selector: 'app-estado-despacho-modal',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  template: `
-    <div class="modal-backdrop" *ngIf="visible" (click)="cerrar()">
-      <div class="modal-panel" (click)="$event.stopPropagation()">
-        <div class="modal-header">
-          <h5 class="modal-title">Cambiar estado de despacho</h5>
-          <button class="modal-close" (click)="cerrar()">✕</button>
-        </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <label class="form-label">Despacho</label>
-          <span class="form-value">{{ despacho?.codigo }}</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Cliente</label>
-          <span class="form-value">{{ despacho?.cliente }}</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Estado actual</label>
-          <span class="form-value">{{ estadoLabel(despacho?.estado) }}</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Nuevo estado <span class="req">*</span></label>
-          <select class="form-select" [(ngModel)]="nuevoEstado">
-            <option *ngFor="let estado of estadosPermitidos" [value]="estado">{{ estadoLabel(estado) }}</option>
-          </select>
+    selector: 'app-estado-despacho-modal',
+    imports: [FormsModule],
+    template: `
+    @if (visible) {
+      <div class="modal-backdrop" (click)="cerrar()">
+        <div class="modal-panel" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h5 class="modal-title">Cambiar estado de despacho</h5>
+            <button class="modal-close" (click)="cerrar()">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-group">
+              <label class="form-label">Despacho</label>
+              <span class="form-value">{{ despacho?.codigo }}</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Cliente</label>
+              <span class="form-value">{{ despacho?.cliente }}</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Estado actual</label>
+              <span class="form-value">{{ estadoLabel(despacho?.estado) }}</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nuevo estado <span class="req">*</span></label>
+              <select class="form-select" [(ngModel)]="nuevoEstado">
+                @for (estado of estadosPermitidos; track estado) {
+                  <option [value]="estado">{{ estadoLabel(estado) }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-outline-secondary" (click)="cerrar()">Cancelar</button>
+            <button class="btn btn-ld-gold" (click)="guardar()" [disabled]="guardando">Guardar cambios</button>
+          </div>
         </div>
       </div>
-        <div class="modal-footer">
-          <button class="btn btn-outline-secondary" (click)="cerrar()">Cancelar</button>
-          <button class="btn btn-ld-gold" (click)="guardar()" [disabled]="guardando">Guardar cambios</button>
-        </div>
-      </div>
-    </div>
-  `,
-  styleUrls: ['../../shared/modal.scss']
+    }
+    `,
+    styleUrls: ['../../shared/modal.scss']
 })
 export class EstadoDespachoModalComponent implements OnChanges {
 

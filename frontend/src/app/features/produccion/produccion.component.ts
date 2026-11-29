@@ -4,9 +4,10 @@ import { Component, OnInit, inject } from '@angular/core';
 import { ProduccionService, Lote, Metrica, AreaProduccion } from '../../core/services/produccion.service';
 
 @Component({
-  selector: 'app-produccion',
-  templateUrl: './produccion.component.html',
-  styleUrls: ['./produccion.component.scss']
+    selector: 'app-produccion',
+    templateUrl: './produccion.component.html',
+    styleUrls: ['./produccion.component.scss'],
+    standalone: false
 })
 export class ProduccionComponent implements OnInit {
 
