@@ -40,18 +40,15 @@
         <div>
           <div class="guide-actions">
             <span class="guide-name">{{ despacho.guiaRemisionNombre }}</span>
-            @if (!guiaUrl) {
-              <button type="button" class="btn btn-outline-secondary" (click)="cargarGuia()" [disabled]="cargandoGuia">{{ cargandoGuia ? 'Cargando PDF…' : 'Ver guía en PDF' }}</button>
-            }
-            @if (guiaUrl) {
-              <a class="btn btn-outline-secondary" [href]="guiaUrl" [download]="despacho.guiaRemisionNombre">Descargar PDF</a>
+            @if (puedeVerGuia) {
+              <button type="button" class="btn btn-outline-secondary" (click)="descargarGuia()" [disabled]="cargandoGuia">{{ cargandoGuia ? 'Descargando PDF…' : 'Descargar guía en PDF' }}</button>
             }
           </div>
+          @if (!puedeVerGuia) {
+            <p class="text-muted small mt-2 mb-0">Solo gerencia, supervisión y conductores pueden descargar la guía.</p>
+          }
           @if (errorGuia) {
             <p class="alert alert-danger mt-2" role="alert">{{ errorGuia }}</p>
-          }
-          @if (guiaVista) {
-            <iframe class="guide-preview" [src]="guiaVista" title="Guía de remisión del despacho"></iframe>
           }
         </div>
       } @else {

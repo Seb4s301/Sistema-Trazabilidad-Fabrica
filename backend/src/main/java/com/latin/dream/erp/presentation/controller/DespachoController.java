@@ -31,12 +31,22 @@ public class DespachoController {
     @GetMapping("/lotes-disponibles")
     public ResponseEntity<?> disponibles() { return ResponseEntity.ok(despachoService.disponibles()); }
 
+    /**
+     * M-01: solo gerente, supervisora y conductor (regla en SecurityConfig).
+     * M-07: el PDF lo subió otro usuario, así que se entrega SIEMPRE como descarga (attachment),
+     * nunca para renderizarse dentro del origen de la app, y con CSP sandbox por si el
+     * navegador intentara abrirlo igualmente.
+     */
     @GetMapping(value="/{codigo}/guia-remision",produces="application/pdf")
     public ResponseEntity<byte[]> guia(@PathVariable String codigo) {
         var guia=despachoService.obtenerGuia(codigo);
+        var disposicion=org.springframework.http.ContentDisposition.attachment()
+            .filename("guia-remision-"+guia.getCodigo().replaceAll("[^A-Za-z0-9-]","")+".pdf").build();
         return ResponseEntity.ok()
-            .header("Content-Disposition","inline; filename=\"guia-remision.pdf\"")
+            .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,disposicion.toString())
             .header("Cache-Control","no-store")
+            .header("Content-Security-Policy","sandbox; default-src 'none'")
+            .header("X-Content-Type-Options","nosniff")
             .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
             .body(guia.getContenido());
     }

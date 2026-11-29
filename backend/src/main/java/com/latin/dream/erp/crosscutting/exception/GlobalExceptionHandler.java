@@ -15,6 +15,16 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** M-05: límite de intentos superado → 429 con Retry-After. */
+    @ExceptionHandler(DemasiadosIntentosException.class)
+    public ResponseEntity<ErrorRespuesta> manejarDemasiadosIntentos(DemasiadosIntentosException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header(org.springframework.http.HttpHeaders.RETRY_AFTER, String.valueOf(ex.getSegundosEspera()))
+            .body(new ErrorRespuesta(ex.getCodigo(), ex.getMessage()));
+    }
+
     @ExceptionHandler(BusinessException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ResponseEntity<ErrorRespuesta> manejarBusinessException(BusinessException ex) {
@@ -45,6 +55,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ResponseEntity<ErrorRespuesta> manejarErrorGeneral(Exception ex) {
+        // M-04: el detalle queda solo en el log del servidor; el cliente recibe un mensaje genérico.
+        log.error("Error no controlado: {}", ex.getClass().getName(), ex);
         ErrorRespuesta error = new ErrorRespuesta("ERROR_INTERNO", "Ocurrió un error interno del servidor");
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
     }

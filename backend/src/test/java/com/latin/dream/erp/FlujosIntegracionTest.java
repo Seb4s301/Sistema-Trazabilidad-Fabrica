@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
     "spring.datasource.url=jdbc:h2:mem:flujos;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa", "spring.datasource.password=",
     "spring.jpa.hibernate.ddl-auto=create-drop", "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
-    "spring.jpa.show-sql=false", "spring.sql.init.mode=never", "app.seed.enabled=false",
+    "spring.jpa.show-sql=false", "spring.sql.init.mode=never", "spring.flyway.enabled=false", "app.seed.enabled=false",
     "jwt.secret=clave-de-prueba-aislada-de-mas-de-32-bytes", "api.prefix=/api/v1"
 })
 @Transactional

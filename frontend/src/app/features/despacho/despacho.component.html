@@ -169,6 +169,7 @@
 @if (detalleAbierto) {
   <app-detalle-despacho-modal [despacho]="detalleAbierto"
     [puedeEditar]="puedeEditar(detalleAbierto)"
+    [puedeVerGuia]="authService.puedeVerGuiaRemision()"
     [puedeCambiarEstado]="authService.puedeGestionarDespacho() && detalleAbierto.estado !== 'entregado' && detalleAbierto.estado !== 'cancelado'"
     (cerrado)="detalleAbierto = null"
     (editar)="programar($event); detalleAbierto = null"

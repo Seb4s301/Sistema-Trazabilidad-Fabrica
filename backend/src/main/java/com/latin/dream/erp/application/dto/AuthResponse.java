@@ -2,12 +2,12 @@ package com.latin.dream.erp.application.dto;
 
 /**
  * DTO de salida de autenticación.
- * A-02: incluye un refresh token (de larga duración) y la vida del access token en segundos.
+ * M-06: el refresh token NO va en el cuerpo; se entrega en una cookie HttpOnly.
+ * El access token (corto) se guarda solo en memoria en el frontend.
  */
 public class AuthResponse {
 
     private String token;
-    private String refreshToken;
     private long expiraEn;
     private String tipo = "Bearer";
     private String correo;
@@ -23,16 +23,13 @@ public class AuthResponse {
         this.nombre = nombre;
     }
 
-    public AuthResponse(String token, String refreshToken, long expiraEn, String correo, String rol, String nombre) {
+    public AuthResponse(String token, long expiraEn, String correo, String rol, String nombre) {
         this(token, correo, rol, nombre);
-        this.refreshToken = refreshToken;
         this.expiraEn = expiraEn;
     }
 
     public String getToken() { return token; }
     public void setToken(String token) { this.token = token; }
-    public String getRefreshToken() { return refreshToken; }
-    public void setRefreshToken(String refreshToken) { this.refreshToken = refreshToken; }
     public long getExpiraEn() { return expiraEn; }
     public void setExpiraEn(long expiraEn) { this.expiraEn = expiraEn; }
     public String getTipo() { return tipo; }

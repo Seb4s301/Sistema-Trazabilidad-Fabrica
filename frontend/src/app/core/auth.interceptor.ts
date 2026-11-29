@@ -5,9 +5,9 @@ import { API_BASE } from './api.config';
 import { AuthService } from './auth.service';
 
 /**
- * Adjunta el access token a las llamadas a la API. A-02: ante un 401 intenta una sola
- * vez renovar la sesión con el refresh token y repite la petición; si no se puede,
- * cierra la sesión local.
+ * Adjunta el access token (en memoria) a las llamadas a la API. A-02 / M-06: ante un 401
+ * intenta una sola vez renovar la sesión con la cookie HttpOnly y repite la petición;
+ * si no se puede, cierra la sesión local.
  */
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
@@ -16,17 +16,11 @@ export class AuthInterceptor implements HttpInterceptor {
 
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
     if (!this.esApi(req.url)) return next.handle(req);
-    // login y refresh son públicos: no llevan Authorization ni disparan renovación.
-    if (this.esRuta(req.url, '/auth/login') || this.esRuta(req.url, '/auth/refresh')) return next.handle(req);
-    // logout ya trae su propio Authorization (capturado antes de limpiar la sesión).
-    if (this.esRuta(req.url, '/auth/logout')) return next.handle(req);
+    // login, refresh y logout gestionan sus propias cabeceras y no disparan renovación.
+    if (['/auth/login', '/auth/refresh', '/auth/logout'].some(ruta => this.esRuta(req.url, ruta))) return next.handle(req);
 
     return next.handle(this.firmar(req, this.authService.getToken())).pipe(catchError(err => {
       if (!(err instanceof HttpErrorResponse) || err.status !== 401) return throwError(() => err);
-      if (!this.authService.getRefreshToken()) {
-        this.authService.cerrarSesionLocal();
-        return throwError(() => err);
-      }
       return this.authService.refrescar().pipe(
         catchError(e => { this.authService.cerrarSesionLocal(); return throwError(() => e); }),
         switchMap(token => next.handle(this.firmar(req, token)).pipe(catchError(e2 => {

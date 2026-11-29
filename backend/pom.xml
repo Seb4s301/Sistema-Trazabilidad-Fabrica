@@ -58,6 +58,16 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- M-03: migraciones versionadas (reemplaza ejecutar schema.sql en cada arranque) -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+
         <!-- JWT -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
