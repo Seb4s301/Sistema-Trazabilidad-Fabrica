@@ -42,6 +42,14 @@ public class Usuario {
     @Builder.Default
     private Boolean activo = true;
 
+    /**
+     * Versión de sesión (A-02). Va como claim "ver" en cada JWT; incrementarla
+     * (logout, cambio de contraseña, desactivación) invalida todos los tokens previos.
+     */
+    @Column(name = "token_version", nullable = false)
+    @Builder.Default
+    private Integer tokenVersion = 0;
+
     @Column(name = "creado_en", nullable = false)
     private LocalDateTime creadoEn;
 

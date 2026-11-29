@@ -165,6 +165,33 @@ test('Recordarme usa almacenamiento persistente y sin marcar usa la sesión', ()
   auth.logout(); assert.equal(auth.getToken(), null);
 });
 
+test('logout revoca la sesión en el backend antes de limpiar y guarda el refresh token', () => {
+  class Storage { constructor() { this.items = new Map(); } getItem(k) { return this.items.get(k) || null; } setItem(k,v) { this.items.set(k,v); } removeItem(k) { this.items.delete(k); } }
+  const localStorage = new Storage(), sessionStorage = new Storage();
+  const jwt = (exp) => 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({ exp })).toString('base64url') + '.firma';
+  const ahora = Math.floor(Date.now()/1000);
+  const access = jwt(ahora + 3600), refresh = jwt(ahora + 86400);
+  const llamadas = [];
+  const http = { post: (url, body, opciones) => {
+    llamadas.push({ url, body, auth: opciones?.headers?.Authorization, tokenEnStorage: sessionStorage.getItem('token') });
+    return of(url.endsWith('/login') ? { token: access, refreshToken: refresh, nombre: 'U', correo: 'u@test.local', rol: 'gerente' } : null);
+  } };
+  const { AuthService } = load('core/auth.service.ts', {}, { localStorage, sessionStorage });
+  const auth = new AuthService(http, { navigate() {} });
+  auth.login({ correo: 'u@test.local', password: 'clave' }).subscribe();
+  assert.equal(auth.getRefreshToken(), refresh);
+  auth.logout();
+  const revocacion = llamadas.find(l => l.url.endsWith('/auth/logout'));
+  assert.ok(revocacion, 'logout() debe llamar a /auth/logout');
+  assert.equal(revocacion.auth, `Bearer ${access}`);
+  assert.equal(revocacion.tokenEnStorage, access, 'la revocación se dispara antes de limpiar el almacenamiento');
+  assert.equal(auth.getToken(), null); assert.equal(auth.getRefreshToken(), null); assert.equal(auth.tieneToken(), false);
+
+  // access vencido pero refresh vigente: tieneToken() mantiene la sesión para que el interceptor la renueve
+  sessionStorage.setItem('token', jwt(ahora - 10)); sessionStorage.setItem('refreshToken', refresh);
+  assert.equal(auth.tieneToken(), true);
+});
+
 test('programar permite lote completo o parcial y rechaza sobreasignar', () => {
   const enviados = [];
   const servicio = { disponibles: () => of([{ id: 'lote', codigo: 'LT-1', modelo: 'Modelo', unidades: 10, disponibles: 10 }]), crear: datos => { enviados.push(datos); return of({ codigo: 'DS-1' }); } };

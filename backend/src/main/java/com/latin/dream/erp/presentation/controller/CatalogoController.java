@@ -2,7 +2,6 @@ package com.latin.dream.erp.presentation.controller;
 
 import com.latin.dream.erp.domain.entity.Modelo;
 import com.latin.dream.erp.domain.repository.ModeloRepository;
-import com.latin.dream.erp.domain.repository.UsuarioRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -10,16 +9,20 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.*;
 
+/**
+ * Catálogo general de producto, accesible a cualquier rol autenticado.
+ *
+ * <p>A-03: ya NO incluye usuarios. El listado de usuarios (sin correos) vive en
+ * {@code GET /administracion/usuarios}, restringido a gerente y supervisora.</p>
+ */
 @RestController
 @RequestMapping("${api.prefix}/catalogos")
 public class CatalogoController {
 
     private final ModeloRepository modeloRepository;
-    private final UsuarioRepository usuarioRepository;
 
-    public CatalogoController(ModeloRepository modeloRepository, UsuarioRepository usuarioRepository) {
+    public CatalogoController(ModeloRepository modeloRepository) {
         this.modeloRepository = modeloRepository;
-        this.usuarioRepository = usuarioRepository;
     }
 
     @GetMapping
@@ -38,22 +41,10 @@ public class CatalogoController {
             Map.of("id", "memory", "nombre", "Memory Foam", "descripcion", "Espuma viscoelástica que se adapta al cuerpo y alivia la presión.")
         );
 
-        List<Map<String, Object>> usuarios = usuarioRepository.findAll().stream()
-            .map(u -> {
-                Map<String, Object> map = new HashMap<>();
-                map.put("id", u.getId());
-                map.put("nombre", u.getNombre());
-                map.put("rol", u.getRol());
-                map.put("correo", u.getCorreo());
-                return map;
-            })
-            .toList();
-
         Map<String, Object> response = new HashMap<>();
         response.put("modelos", modelos);
         response.put("dimensiones", dimensiones);
         response.put("rellenos", rellenos);
-        response.put("usuarios", usuarios);
 
         return ResponseEntity.ok(response);
     }

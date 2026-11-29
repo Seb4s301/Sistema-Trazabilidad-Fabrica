@@ -33,9 +33,14 @@ server:
 
 # Seguridad JWT
 jwt:
-  # ⚠️ En producción usa una clave de al menos 32 caracteres (256 bits)
-  secret: ${JWT_SECRET}
-  expiration: ${JWT_EXPIRATION:86400000} # 24 horas en milisegundos
+  # A-01: obligatoria, >= 32 bytes (256 bits) y no puede ser un valor de ejemplo.
+  # JwtConfig aborta el arranque si no cumple. Generar con: openssl rand -base64 48
+  secret: ${JWT_SECRET:}
+  # A-02: access token corto (1 h) + refresh token (7 días), ambos revocables con logout.
+  expiration: ${JWT_EXPIRATION:3600000}                 # 1 hora en milisegundos
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800000} # 7 días en milisegundos
+  issuer: ${JWT_ISSUER:latin-dream-erp}
+  audience: ${JWT_AUDIENCE:latin-dream-erp-web}
 
 # Prefijo de API
 api:
