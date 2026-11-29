@@ -1,4 +1,6 @@
-<div *ngIf="errorCarga" class="alert alert-danger" role="alert">{{ errorCarga }}</div>
+@if (errorCarga) {
+  <div class="alert alert-danger" role="alert">{{ errorCarga }}</div>
+}
 <div class="page-header d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
   <div>
     <div class="eyebrow mb-1">DESPACHO Y TRANSPORTE / OPERACIÓN DEL DÍA</div>
@@ -8,182 +10,208 @@
 
 </div>
 
-<button class="btn btn-ld-gold mb-3" *ngIf="authService.puedeGestionarDespacho()" (click)="programar()">+ Programar despacho</button>
+@if (authService.puedeGestionarDespacho()) {
+  <button class="btn btn-ld-gold mb-3" (click)="programar()">+ Programar despacho</button>
+}
 
 <!-- KPIs -->
-<div class="kpi-grid row g-3 mb-4" *ngIf="!cargando">
-  <div class="col-6 col-xl-3" *ngFor="let k of kpis">
-    <div class="kpi-card">
-      <div class="kpi-label">{{ k.etiqueta }}</div>
-      <div class="kpi-value" [ngClass]="{'valor-transito': k.tipo==='transito', 'valor-ok': k.tipo==='entregado'}">{{ k.valor }}</div>
-      <div class="kpi-note" *ngIf="k.nota">{{ k.nota }}</div>
-    </div>
+@if (!cargando) {
+  <div class="kpi-grid row g-3 mb-4">
+    @for (k of kpis; track k) {
+      <div class="col-6 col-xl-3">
+        <div class="kpi-card">
+          <div class="kpi-label">{{ k.etiqueta }}</div>
+          <div class="kpi-value" [ngClass]="{'valor-transito': k.tipo==='transito', 'valor-ok': k.tipo==='entregado'}">{{ k.valor }}</div>
+          @if (k.nota) {
+            <div class="kpi-note">{{ k.nota }}</div>
+          }
+        </div>
+      </div>
+    }
   </div>
-</div>
+}
 
 <!-- Cuerpo principal: filtros + seguimiento en dos columnas -->
-<div class="despacho-body row g-4" *ngIf="!cargando">
-
-  <!-- Columna izquierda: Filtros -->
-  <div class="col-12 col-lg-3">
-    <div class="filter-panel">
-      <div class="filter-field">
-        <label class="filter-label">Estado</label>
-        <select class="form-select" [(ngModel)]="filtroEstado">
-          <option value="">Todos los estados</option>
-          <option value="programado">Programado</option>
-          <option value="transito">En tránsito</option>
-          <option value="entregado">Entregado</option>
-          <option value="cancelado">Cancelado</option>
-        </select>
-      </div>
-      <div class="filter-field">
-        <label class="filter-label">Cliente</label>
-        <select class="form-select" [(ngModel)]="filtroCliente">
-          <option value="">Todos los clientes</option>
-          <option *ngFor="let c of clientes" [value]="c">{{ c }}</option>
-        </select>
-      </div>
-      <div class="filter-field">
-        <label class="filter-label">Vehículo</label>
-        <select class="form-select" [(ngModel)]="filtroVehiculo">
-          <option value="">Todos los vehículos</option>
-          <option *ngFor="let v of vehiculos" [value]="v">{{ v }}</option>
-        </select>
-      </div>
-      <div class="filter-field">
-        <label class="filter-label">Fecha de salida</label>
-        <div class="input-icon-wrap">
-          <input type="date" class="form-control" [(ngModel)]="filtroFecha">
-          <span class="input-icon-right">📅</span>
+@if (!cargando) {
+  <div class="despacho-body row g-4">
+    <!-- Columna izquierda: Filtros -->
+    <div class="col-12 col-lg-3">
+      <div class="filter-panel">
+        <div class="filter-field">
+          <label class="filter-label">Estado</label>
+          <select class="form-select" [(ngModel)]="filtroEstado">
+            <option value="">Todos los estados</option>
+            <option value="programado">Programado</option>
+            <option value="transito">En tránsito</option>
+            <option value="entregado">Entregado</option>
+            <option value="cancelado">Cancelado</option>
+          </select>
         </div>
-      </div>
-
-    </div>
-  </div>
-
-  <!-- Columna derecha: Seguimiento de envíos -->
-  <div class="col-12 col-lg-9">
-    <div class="tracking-panel">
-      <div class="tracking-header d-flex justify-content-between align-items-center mb-3">
-        <h5 class="section-h mb-0">Seguimiento de envíos</h5>
-        <span class="muted-small">{{ despachosFiltrados.length }} despachos registrados</span>
-      </div>
-
-      <div class="ship-list d-flex flex-column gap-3">
-        <div class="ship-card" *ngFor="let d of despachosFiltrados"
-             [class.ship-selected]="detalleAbierto?.codigo === d.codigo">
-
-          <div class="ship-top d-flex justify-content-between align-items-start gap-2 mb-3">
-            <div>
-              <div class="ship-codigo">{{ d.codigo }}</div>
-              <div class="ship-lote">{{ d.lote || (d.cliente + ' · ' + d.destino) }}</div>
-            </div>
-            <span class="pill" [ngClass]="claseEstado(d.estado)">
-              <span class="pill-dot"></span>{{ estadoLabel(d.estado) }}
-            </span>
+        <div class="filter-field">
+          <label class="filter-label">Cliente</label>
+          <select class="form-select" [(ngModel)]="filtroCliente">
+            <option value="">Todos los clientes</option>
+            @for (c of clientes; track c) {
+              <option [value]="c">{{ c }}</option>
+            }
+          </select>
+        </div>
+        <div class="filter-field">
+          <label class="filter-label">Vehículo</label>
+          <select class="form-select" [(ngModel)]="filtroVehiculo">
+            <option value="">Todos los vehículos</option>
+            @for (v of vehiculos; track v) {
+              <option [value]="v">{{ v }}</option>
+            }
+          </select>
+        </div>
+        <div class="filter-field">
+          <label class="filter-label">Fecha de salida</label>
+          <div class="input-icon-wrap">
+            <input type="date" class="form-control" [(ngModel)]="filtroFecha">
+            <span class="input-icon-right">📅</span>
           </div>
-
-          <div class="ship-grid">
-            <div><span class="lbl">Cliente</span><span class="val">{{ d.cliente }}</span></div>
-            <div><span class="lbl">Destino</span><span class="val">{{ d.destino }}</span></div>
-            <div><span class="lbl">Unidades</span><span class="val">{{ d.unidades }}</span></div>
-            <div><span class="lbl">Vehículo</span><span class="val">{{ d.vehiculo }}</span></div>
-            <div><span class="lbl">Conductor</span><span class="val">{{ d.conductor }}</span></div>
-            <div><span class="lbl">Salida</span><span class="val">{{ d.salida }}</span></div>
-            <div><span class="lbl">Entrega estimada</span><span class="val">{{ d.entregaEstimada }}</span></div>
-          </div>
-
-          <div class="ship-actions mt-3">
-            <button type="button" class="btn btn-ld-gold" (click)="abrirDetalle(d)">
-              Ver detalle de despacho
-            </button>
-            <button type="button" class="btn btn-outline-dark route-button" (click)="visualizarRuta(d)"
-                    [attr.aria-expanded]="rutaAbierta === d.codigo" [attr.aria-controls]="'ruta-' + d.codigo">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                <circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="19" r="2"></circle>
-                <path d="M8 5h8a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h8"></path>
-              </svg>
-              {{ rutaAbierta === d.codigo ? 'Ocultar ruta del pedido' : 'Visualizar pedido en ruta' }}
-            </button>
-          </div>
-
-          <section class="route-panel mt-3" *ngIf="rutaAbierta === d.codigo" [id]="'ruta-' + d.codigo"
-                   [attr.aria-label]="'Ruta del pedido ' + d.codigo">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-              <h6 class="mb-0">Ruta del pedido · {{ d.codigo }}</h6>
-              <span class="pill" [ngClass]="claseEstado(d.estado)">{{ estadoLabel(d.estado) }}</span>
-            </div>
-            <ol class="route-stages" *ngIf="d.estado !== 'cancelado'">
-              <li class="route-stage complete" [attr.aria-current]="d.estado === 'programado' ? 'step' : null">
-                <span class="route-point" aria-hidden="true"></span><span>Programado</span>
-              </li>
-              <li class="route-stage" [class.complete]="d.estado === 'transito' || d.estado === 'entregado'"
-                  [attr.aria-current]="d.estado === 'transito' ? 'step' : null">
-                <span class="route-point" aria-hidden="true"></span><span>En tránsito</span>
-              </li>
-              <li class="route-stage" [class.complete]="d.estado === 'entregado'"
-                  [attr.aria-current]="d.estado === 'entregado' ? 'step' : null">
-                <span class="route-point" aria-hidden="true"></span><span>Entregado</span>
-              </li>
-            </ol>
-            <p *ngIf="d.estado === 'cancelado'" class="muted-small mb-0">Este despacho fue cancelado.</p>
-            <div class="ship-grid">
-              <div><span class="lbl">Destino</span><span class="val">{{ d.destino }}</span></div>
-              <div><span class="lbl">Vehículo</span><span class="val">{{ d.vehiculo }}</span></div>
-              <div><span class="lbl">Conductor</span><span class="val">{{ d.conductor }}</span></div>
-              <div><span class="lbl">Entrega estimada</span><span class="val">{{ d.entregaEstimada }}</span></div>
-            </div>
-          </section>
         </div>
       </div>
     </div>
+    <!-- Columna derecha: Seguimiento de envíos -->
+    <div class="col-12 col-lg-9">
+      <div class="tracking-panel">
+        <div class="tracking-header d-flex justify-content-between align-items-center mb-3">
+          <h5 class="section-h mb-0">Seguimiento de envíos</h5>
+          <span class="muted-small">{{ despachosFiltrados.length }} despachos registrados</span>
+        </div>
+        <div class="ship-list d-flex flex-column gap-3">
+          @for (d of despachosFiltrados; track d) {
+            <div class="ship-card"
+              [class.ship-selected]="detalleAbierto?.codigo === d.codigo">
+              <div class="ship-top d-flex justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                  <div class="ship-codigo">{{ d.codigo }}</div>
+                  <div class="ship-lote">{{ d.lote || (d.cliente + ' · ' + d.destino) }}</div>
+                </div>
+                <span class="pill" [ngClass]="claseEstado(d.estado)">
+                  <span class="pill-dot"></span>{{ estadoLabel(d.estado) }}
+                </span>
+              </div>
+              <div class="ship-grid">
+                <div><span class="lbl">Cliente</span><span class="val">{{ d.cliente }}</span></div>
+                <div><span class="lbl">Destino</span><span class="val">{{ d.destino }}</span></div>
+                <div><span class="lbl">Unidades</span><span class="val">{{ d.unidades }}</span></div>
+                <div><span class="lbl">Vehículo</span><span class="val">{{ d.vehiculo }}</span></div>
+                <div><span class="lbl">Conductor</span><span class="val">{{ d.conductor }}</span></div>
+                <div><span class="lbl">Salida</span><span class="val">{{ d.salida }}</span></div>
+                <div><span class="lbl">Entrega estimada</span><span class="val">{{ d.entregaEstimada }}</span></div>
+              </div>
+              <div class="ship-actions mt-3">
+                <button type="button" class="btn btn-ld-gold" (click)="abrirDetalle(d)">
+                  Ver detalle de despacho
+                </button>
+                <button type="button" class="btn btn-outline-dark route-button" (click)="visualizarRuta(d)"
+                  [attr.aria-expanded]="rutaAbierta === d.codigo" [attr.aria-controls]="'ruta-' + d.codigo">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                    <circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="19" r="2"></circle>
+                    <path d="M8 5h8a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h8"></path>
+                  </svg>
+                  {{ rutaAbierta === d.codigo ? 'Ocultar ruta del pedido' : 'Visualizar pedido en ruta' }}
+                </button>
+              </div>
+              @if (rutaAbierta === d.codigo) {
+                <section class="route-panel mt-3" [id]="'ruta-' + d.codigo"
+                  [attr.aria-label]="'Ruta del pedido ' + d.codigo">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h6 class="mb-0">Ruta del pedido · {{ d.codigo }}</h6>
+                    <span class="pill" [ngClass]="claseEstado(d.estado)">{{ estadoLabel(d.estado) }}</span>
+                  </div>
+                  @if (d.estado !== 'cancelado') {
+                    <ol class="route-stages">
+                      <li class="route-stage complete" [attr.aria-current]="d.estado === 'programado' ? 'step' : null">
+                        <span class="route-point" aria-hidden="true"></span><span>Programado</span>
+                      </li>
+                      <li class="route-stage" [class.complete]="d.estado === 'transito' || d.estado === 'entregado'"
+                        [attr.aria-current]="d.estado === 'transito' ? 'step' : null">
+                        <span class="route-point" aria-hidden="true"></span><span>En tránsito</span>
+                      </li>
+                      <li class="route-stage" [class.complete]="d.estado === 'entregado'"
+                        [attr.aria-current]="d.estado === 'entregado' ? 'step' : null">
+                        <span class="route-point" aria-hidden="true"></span><span>Entregado</span>
+                      </li>
+                    </ol>
+                  }
+                  @if (d.estado === 'cancelado') {
+                    <p class="muted-small mb-0">Este despacho fue cancelado.</p>
+                  }
+                  <div class="ship-grid">
+                    <div><span class="lbl">Destino</span><span class="val">{{ d.destino }}</span></div>
+                    <div><span class="lbl">Vehículo</span><span class="val">{{ d.vehiculo }}</span></div>
+                    <div><span class="lbl">Conductor</span><span class="val">{{ d.conductor }}</span></div>
+                    <div><span class="lbl">Entrega estimada</span><span class="val">{{ d.entregaEstimada }}</span></div>
+                  </div>
+                </section>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
   </div>
-</div>
+}
 
 <!-- Estado de carga -->
-<div *ngIf="cargando" class="text-center py-4">
-  <div class="spinner-border text-primary" role="status">
-    <span class="visually-hidden">Cargando despachos...</span>
-  </div>
-</div>
-
-<app-detalle-despacho-modal *ngIf="detalleAbierto" [despacho]="detalleAbierto"
-  [puedeEditar]="puedeEditar(detalleAbierto)"
-  [puedeCambiarEstado]="authService.puedeGestionarDespacho() && detalleAbierto.estado !== 'entregado' && detalleAbierto.estado !== 'cancelado'"
-  (cerrado)="detalleAbierto = null"
-  (editar)="programar($event); detalleAbierto = null"
-  (cambiarEstado)="abrirModalEstado($event); detalleAbierto = null">
-</app-detalle-despacho-modal>
-<div class="card ld-card mt-4" *ngIf="!cargando">
-  <div class="card-header">Historial de despachos</div>
-  <div class="table-responsive d-none d-md-block">
-    <table class="table ld-table mb-0">
-      <thead><tr><th>Despacho</th><th>Cliente</th><th>Unidades</th><th>Estado</th><th>Salida</th><th>Entrega estimada</th></tr></thead>
-      <tbody><tr *ngFor="let h of historial"><td>{{ h.despacho }}</td><td>{{ h.cliente }}</td><td>{{ h.unidades }}</td><td>{{ h.estado }}</td><td>{{ h.salida }}</td><td>{{ h.entrega }}</td></tr></tbody>
-    </table>
-  </div>
-  <!-- Historial tarjetas (móvil) -->
-  <div class="hist-cards d-md-none">
-    <div class="hist-card" *ngFor="let h of historial">
-      <div class="d-flex justify-content-between align-items-center">
-        <span class="cell-strong">{{ h.despacho }}</span>
-        <span class="pill" [ngClass]="claseHistorial(h.estado)"><span class="pill-dot"></span>{{ h.estado }}</span>
-      </div>
-      <div class="cell-muted">{{ h.cliente }}</div>
-      <div class="hist-meta">
-        <span>{{ h.unidades }} uds.</span>
-        <span>{{ h.vehiculo }}</span>
-        <span>{{ h.salida }}</span>
-      </div>
+@if (cargando) {
+  <div class="text-center py-4">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Cargando despachos...</span>
     </div>
   </div>
-</div>
+}
+
+@if (detalleAbierto) {
+  <app-detalle-despacho-modal [despacho]="detalleAbierto"
+    [puedeEditar]="puedeEditar(detalleAbierto)"
+    [puedeCambiarEstado]="authService.puedeGestionarDespacho() && detalleAbierto.estado !== 'entregado' && detalleAbierto.estado !== 'cancelado'"
+    (cerrado)="detalleAbierto = null"
+    (editar)="programar($event); detalleAbierto = null"
+    (cambiarEstado)="abrirModalEstado($event); detalleAbierto = null">
+  </app-detalle-despacho-modal>
+}
+@if (!cargando) {
+  <div class="card ld-card mt-4">
+    <div class="card-header">Historial de despachos</div>
+    <div class="table-responsive d-none d-md-block">
+      <table class="table ld-table mb-0">
+        <thead><tr><th>Despacho</th><th>Cliente</th><th>Unidades</th><th>Estado</th><th>Salida</th><th>Entrega estimada</th></tr></thead>
+        <tbody>@for (h of historial; track h) {
+          <tr><td>{{ h.despacho }}</td><td>{{ h.cliente }}</td><td>{{ h.unidades }}</td><td>{{ h.estado }}</td><td>{{ h.salida }}</td><td>{{ h.entrega }}</td></tr>
+        }</tbody>
+      </table>
+    </div>
+    <!-- Historial tarjetas (móvil) -->
+    <div class="hist-cards d-md-none">
+      @for (h of historial; track h) {
+        <div class="hist-card">
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="cell-strong">{{ h.despacho }}</span>
+            <span class="pill" [ngClass]="claseHistorial(h.estado)"><span class="pill-dot"></span>{{ h.estado }}</span>
+          </div>
+          <div class="cell-muted">{{ h.cliente }}</div>
+          <div class="hist-meta">
+            <span>{{ h.unidades }} uds.</span>
+            <span>{{ h.vehiculo }}</span>
+            <span>{{ h.salida }}</span>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+}
 
 <!-- Banner de último movimiento -->
-<div *ngIf="banner && !cargando" class="move-banner mt-3">
-  🔄 {{ banner }}
-</div>
+@if (banner && !cargando) {
+  <div class="move-banner mt-3">
+    🔄 {{ banner }}
+  </div>
+}
 
 <!-- Modal: Cambiar estado de despacho -->
 <app-estado-despacho-modal
@@ -193,4 +221,6 @@
   (cerrado)="modalEstadoVisible = false">
 </app-estado-despacho-modal>
 
-<app-programar-despacho *ngIf="programarVisible" [despacho]="editando" (cerrado)="programarVisible = false" (guardado)="onGuardado()"></app-programar-despacho>
+@if (programarVisible) {
+  <app-programar-despacho [despacho]="editando" (cerrado)="programarVisible = false" (guardado)="onGuardado()"></app-programar-despacho>
+}

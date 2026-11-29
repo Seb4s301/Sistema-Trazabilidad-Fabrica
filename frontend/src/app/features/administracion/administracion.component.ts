@@ -3,7 +3,9 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdministracionService, ModeloGestion, TarifaGestion } from '../../core/services/administracion.service';
 import { AREAS_COMISION } from '../../core/services/comisiones.service';
-@Component({standalone:true, imports:[CommonModule,FormsModule], templateUrl:'./administracion.component.html'})
+@Component({
+    imports: [CommonModule, FormsModule], templateUrl: './administracion.component.html'
+})
 export class AdministracionComponent implements OnInit {
  private servicio=inject(AdministracionService);
  readonly areas = AREAS_COMISION;

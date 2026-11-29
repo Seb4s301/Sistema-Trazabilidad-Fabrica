@@ -5,9 +5,10 @@ import { switchMap } from 'rxjs';
 import { AuthService } from '../../../core/auth.service';
 
 @Component({
-  selector: 'app-nueva-orden',
-  templateUrl: './nueva.component.html',
-  styleUrls: ['./nueva.component.scss']
+    selector: 'app-nueva-orden',
+    templateUrl: './nueva.component.html',
+    styleUrls: ['./nueva.component.scss'],
+    standalone: false
 })
 export class NuevaOrdenComponent {
 

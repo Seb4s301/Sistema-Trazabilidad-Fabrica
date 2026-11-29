@@ -6,9 +6,10 @@ import { Component, OnInit, inject } from '@angular/core';
 import { OrdenesService, Orden, OrdenFiltros } from '../../core/services/ordenes.service';
 
 @Component({
-  selector: 'app-ordenes',
-  templateUrl: './ordenes.component.html',
-  styleUrls: ['./ordenes.component.scss']
+    selector: 'app-ordenes',
+    templateUrl: './ordenes.component.html',
+    styleUrls: ['./ordenes.component.scss'],
+    standalone: false
 })
 export class OrdenesComponent implements OnInit {
 

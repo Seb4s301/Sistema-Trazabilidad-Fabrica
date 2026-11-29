@@ -1,46 +1,64 @@
 import { Component, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { FormsModule } from '@angular/forms';
 import { Despacho, DespachosService, DespachoRequest, LoteDisponible } from '../../core/services/despachos.service';
 type Seleccion = LoteDisponible & { seleccionado: boolean; completo: boolean; cantidad: number };
-@Component({ selector: 'app-programar-despacho', standalone: true, imports: [CommonModule, FormsModule], styleUrls: ['../../shared/modal.scss'], template: `
+@Component({
+    selector: 'app-programar-despacho', imports: [FormsModule], styleUrls: ['../../shared/modal.scss'], template: `
 <div class="modal-backdrop" role="dialog" aria-modal="true" (click)="cerrar()">
- <section class="modal-panel" style="max-width:850px" (click)="$event.stopPropagation()">
- <header class="modal-header"><h2 class="modal-title">{{ despacho ? 'Editar despacho' : 'Programar despacho' }}</h2><button class="modal-close" (click)="cerrar()">×</button></header>
- <form class="modal-body" (ngSubmit)="guardar()" #form="ngForm">
- <div *ngIf="error" class="alert alert-danger" role="alert">{{ error }}</div>
- <div class="row g-3">
-  <label class="col-md-6">Cliente<input class="form-control" name="cliente" [(ngModel)]="datos.cliente" required maxlength="150"></label>
-  <label class="col-md-6">Destino<input class="form-control" name="destino" [(ngModel)]="datos.destino" required maxlength="200"></label>
-  <label class="col-md-6">Vehículo / placa<input class="form-control" name="vehiculo" [(ngModel)]="datos.vehiculo" required maxlength="50"></label>
-  <label class="col-md-6">Conductor<input class="form-control" name="conductor" [(ngModel)]="datos.conductor" required maxlength="100"></label>
-  <label class="col-md-6">Fecha de salida<input class="form-control" name="salida" type="date" [(ngModel)]="datos.fechaSalida" required></label>
-  <label class="col-md-6">Hora de salida<input class="form-control" name="horaSalida" type="time" [(ngModel)]="datos.horaSalida" required></label>
-  <label class="col-md-6">Fecha de entrega prevista<input class="form-control" name="entrega" type="date" [(ngModel)]="datos.fechaEntregaEstimada" [min]="datos.fechaSalida" required></label>
-  <label class="col-md-6">Hora de entrega prevista<input class="form-control" name="horaEntrega" type="time" [(ngModel)]="datos.horaEntregaEstimada" required></label>
-  <div class="col-12">
-   <label for="guia-remision" class="form-label">Guía de remisión (PDF)</label>
-   <input id="guia-remision" class="form-control" type="file" accept="application/pdf,.pdf" (change)="seleccionarGuia($event)" [disabled]="guardando || leyendoGuia" aria-describedby="guia-ayuda">
-   <small id="guia-ayuda" class="text-muted">Hasta 5 MB. {{ despacho?.guiaRemisionNombre ? 'Puedes conservar la guía actual o reemplazarla.' : 'Adjunta la guía para guardar el despacho.' }}</small>
-   <p class="mt-2 mb-0" *ngIf="datos.guiaRemision || despacho?.guiaRemisionNombre">Archivo: {{ datos.guiaRemision?.nombre || despacho?.guiaRemisionNombre }}</p>
-   <p class="mt-2 mb-0" *ngIf="leyendoGuia" role="status">Leyendo PDF…</p>
-   <p class="text-danger mt-2 mb-0" *ngIf="errorGuia" role="alert">{{ errorGuia }}</p>
-  </div>
- </div>
- <h3 class="h6 mt-4">Lotes aprobados</h3><p>Selecciona cada lote y elige el lote completo o una cantidad parcial. Las unidades quedan reservadas al guardar.</p>
- <p *ngIf="cargando">Consultando disponibilidad…</p><p *ngIf="!cargando && !lotes.length">No hay lotes disponibles. Completa su aprobación de Calidad en Producción.</p>
- <div class="border rounded p-3 mb-2" *ngFor="let l of lotes; let i = index">
-  <label><input type="checkbox" [name]="'lote'+i" [(ngModel)]="l.seleccionado"> <strong>{{ l.codigo }}</strong> · {{ l.modelo }} · {{ l.disponibles }} disponibles de {{ l.unidades }}</label>
-  <div class="d-flex gap-2 mt-2" *ngIf="l.seleccionado">
-   <select class="form-select" [name]="'modo'+i" [(ngModel)]="l.completo" (ngModelChange)="cambiarModo(l)">
-    <option [ngValue]="false">Cantidad parcial</option><option [ngValue]="true" [disabled]="l.disponibles < l.unidades">Lote completo</option>
-   </select>
-   <input class="form-control" style="max-width:140px" type="number" [name]="'cantidad'+i" [(ngModel)]="l.cantidad" [readonly]="l.completo" min="1" [max]="l.disponibles" step="1" aria-label="Cantidad del lote">
-  </div>
- </div>
- <footer class="modal-footer flex-wrap"><span>{{ total }} unidades seleccionadas</span><button class="btn btn-outline-dark" type="button" (click)="cerrar()" [disabled]="guardando">Cancelar</button><button class="btn btn-ld-gold" type="submit" [disabled]="guardando || cargando || !form.valid || !valido">{{ guardando ? 'Guardando…' : 'Guardar despacho' }}</button></footer>
- </form></section>
-</div>` })
+  <section class="modal-panel" style="max-width:850px" (click)="$event.stopPropagation()">
+    <header class="modal-header"><h2 class="modal-title">{{ despacho ? 'Editar despacho' : 'Programar despacho' }}</h2><button class="modal-close" (click)="cerrar()">×</button></header>
+    <form class="modal-body" (ngSubmit)="guardar()" #form="ngForm">
+      @if (error) {
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+      }
+      <div class="row g-3">
+        <label class="col-md-6">Cliente<input class="form-control" name="cliente" [(ngModel)]="datos.cliente" required maxlength="150"></label>
+        <label class="col-md-6">Destino<input class="form-control" name="destino" [(ngModel)]="datos.destino" required maxlength="200"></label>
+        <label class="col-md-6">Vehículo / placa<input class="form-control" name="vehiculo" [(ngModel)]="datos.vehiculo" required maxlength="50"></label>
+        <label class="col-md-6">Conductor<input class="form-control" name="conductor" [(ngModel)]="datos.conductor" required maxlength="100"></label>
+        <label class="col-md-6">Fecha de salida<input class="form-control" name="salida" type="date" [(ngModel)]="datos.fechaSalida" required></label>
+        <label class="col-md-6">Hora de salida<input class="form-control" name="horaSalida" type="time" [(ngModel)]="datos.horaSalida" required></label>
+        <label class="col-md-6">Fecha de entrega prevista<input class="form-control" name="entrega" type="date" [(ngModel)]="datos.fechaEntregaEstimada" [min]="datos.fechaSalida" required></label>
+        <label class="col-md-6">Hora de entrega prevista<input class="form-control" name="horaEntrega" type="time" [(ngModel)]="datos.horaEntregaEstimada" required></label>
+        <div class="col-12">
+          <label for="guia-remision" class="form-label">Guía de remisión (PDF)</label>
+          <input id="guia-remision" class="form-control" type="file" accept="application/pdf,.pdf" (change)="seleccionarGuia($event)" [disabled]="guardando || leyendoGuia" aria-describedby="guia-ayuda">
+          <small id="guia-ayuda" class="text-muted">Hasta 5 MB. {{ despacho?.guiaRemisionNombre ? 'Puedes conservar la guía actual o reemplazarla.' : 'Adjunta la guía para guardar el despacho.' }}</small>
+          @if (datos.guiaRemision || despacho?.guiaRemisionNombre) {
+            <p class="mt-2 mb-0">Archivo: {{ datos.guiaRemision?.nombre || despacho?.guiaRemisionNombre }}</p>
+          }
+          @if (leyendoGuia) {
+            <p class="mt-2 mb-0" role="status">Leyendo PDF…</p>
+          }
+          @if (errorGuia) {
+            <p class="text-danger mt-2 mb-0" role="alert">{{ errorGuia }}</p>
+          }
+        </div>
+      </div>
+      <h3 class="h6 mt-4">Lotes aprobados</h3><p>Selecciona cada lote y elige el lote completo o una cantidad parcial. Las unidades quedan reservadas al guardar.</p>
+      @if (cargando) {
+        <p>Consultando disponibilidad…</p>
+        }@if (!cargando && !lotes.length) {
+        <p>No hay lotes disponibles. Completa su aprobación de Calidad en Producción.</p>
+      }
+      @for (l of lotes; track l; let i = $index) {
+        <div class="border rounded p-3 mb-2">
+          <label><input type="checkbox" [name]="'lote'+i" [(ngModel)]="l.seleccionado"> <strong>{{ l.codigo }}</strong> · {{ l.modelo }} · {{ l.disponibles }} disponibles de {{ l.unidades }}</label>
+          @if (l.seleccionado) {
+            <div class="d-flex gap-2 mt-2">
+              <select class="form-select" [name]="'modo'+i" [(ngModel)]="l.completo" (ngModelChange)="cambiarModo(l)">
+                <option [ngValue]="false">Cantidad parcial</option><option [ngValue]="true" [disabled]="l.disponibles < l.unidades">Lote completo</option>
+              </select>
+              <input class="form-control" style="max-width:140px" type="number" [name]="'cantidad'+i" [(ngModel)]="l.cantidad" [readonly]="l.completo" min="1" [max]="l.disponibles" step="1" aria-label="Cantidad del lote">
+            </div>
+          }
+        </div>
+      }
+      <footer class="modal-footer flex-wrap"><span>{{ total }} unidades seleccionadas</span><button class="btn btn-outline-dark" type="button" (click)="cerrar()" [disabled]="guardando">Cancelar</button><button class="btn btn-ld-gold" type="submit" [disabled]="guardando || cargando || !form.valid || !valido">{{ guardando ? 'Guardando…' : 'Guardar despacho' }}</button></footer>
+    </form></section>
+  </div>`
+})
 export class ProgramarDespachoComponent implements OnChanges {
  private servicio = inject(DespachosService);
  @Input() despacho: Despacho | null = null;

@@ -1,4 +1,6 @@
-<div *ngIf="errorCarga" class="alert alert-danger" role="alert">{{ errorCarga }}</div>
+@if (errorCarga) {
+  <div class="alert alert-danger" role="alert">{{ errorCarga }}</div>
+}
 <div class="page-header d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
   <div>
     <div class="eyebrow mb-1">VISIÓN GENERAL / SEMANA {{ semana }}</div>
@@ -7,22 +9,26 @@
   </div>
 
   <div class="header-controls d-flex flex-wrap align-items-center gap-2">
-    <span class="updated-note" *ngIf="actualizado">Datos actualizados a las {{ actualizado }}</span>
+    @if (actualizado) {
+      <span class="updated-note">Datos actualizados a las {{ actualizado }}</span>
+    }
     <button type="button" class="btn btn-outline-dark btn-sm" (click)="cargarDatos()">Actualizar</button>
   </div>
 </div>
 
 <!-- KPIs -->
 <div class="kpi-grid row g-3 mb-4">
-  <div class="col-6 col-lg-3" *ngFor="let k of kpis">
-    <div class="kpi-card">
-      <div class="kpi-label-row d-flex justify-content-between align-items-start">
-        <div class="kpi-label">{{ k.etiqueta }}</div>
+  @for (k of kpis; track k) {
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card">
+        <div class="kpi-label-row d-flex justify-content-between align-items-start">
+          <div class="kpi-label">{{ k.etiqueta }}</div>
+        </div>
+        <div class="kpi-value" [ngClass]="{'kpi-danger': k.notaTipo === 'danger'}">{{ k.valor }}</div>
+        <div class="kpi-note" [ngClass]="'note-' + k.notaTipo">{{ k.nota }}</div>
       </div>
-      <div class="kpi-value" [ngClass]="{'kpi-danger': k.notaTipo === 'danger'}">{{ k.valor }}</div>
-      <div class="kpi-note" [ngClass]="'note-' + k.notaTipo">{{ k.nota }}</div>
     </div>
-  </div>
+  }
 </div>
 
 <!-- Gráficos con Chart.js -->
@@ -66,12 +72,14 @@
         </div>
 
         <div class="donut-legend">
-          <div class="legend-item" *ngFor="let d of donut">
-            <span class="legend-dot" [style.background]="d.color"></span>
-            <span class="legend-label">{{ d.label }}</span>
-            <span class="legend-value">{{ d.valor }}</span>
-            <span class="legend-pct">{{ porcentaje(d.valor) }}%</span>
-          </div>
+          @for (d of donut; track d) {
+            <div class="legend-item">
+              <span class="legend-dot" [style.background]="d.color"></span>
+              <span class="legend-label">{{ d.label }}</span>
+              <span class="legend-value">{{ d.valor }}</span>
+              <span class="legend-pct">{{ porcentaje(d.valor) }}%</span>
+            </div>
+          }
         </div>
       </div>
     </div>
@@ -98,39 +106,45 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let o of seguimiento">
-          <td>
-            <div class="cell-strong">{{ o.orden }}</div>
-            <div class="cell-muted">{{ o.modelo }}</div>
-          </td>
-          <td>{{ o.cantidad }}</td>
-          <td>{{ o.etapa }}</td>
-          <td><span class="pill" [ngClass]="'pill-' + o.estadoClase"><span class="pill-dot"></span>{{ o.estado }}</span></td>
-          <td>{{ o.entrega }}</td>
-        </tr>
+        @for (o of seguimiento; track o) {
+          <tr>
+            <td>
+              <div class="cell-strong">{{ o.orden }}</div>
+              <div class="cell-muted">{{ o.modelo }}</div>
+            </td>
+            <td>{{ o.cantidad }}</td>
+            <td>{{ o.etapa }}</td>
+            <td><span class="pill" [ngClass]="'pill-' + o.estadoClase"><span class="pill-dot"></span>{{ o.estado }}</span></td>
+            <td>{{ o.entrega }}</td>
+          </tr>
+        }
       </tbody>
     </table>
   </div>
 
   <!-- Tarjetas (móvil) -->
   <div class="order-cards d-md-none">
-    <div class="order-card" *ngFor="let o of seguimiento">
-      <div class="order-card-top d-flex justify-content-between">
-        <span class="cell-strong">{{ o.orden }}</span>
-        <span class="pill" [ngClass]="'pill-' + o.estadoClase"><span class="pill-dot"></span>{{ o.estado }}</span>
+    @for (o of seguimiento; track o) {
+      <div class="order-card">
+        <div class="order-card-top d-flex justify-content-between">
+          <span class="cell-strong">{{ o.orden }}</span>
+          <span class="pill" [ngClass]="'pill-' + o.estadoClase"><span class="pill-dot"></span>{{ o.estado }}</span>
+        </div>
+        <div class="cell-muted mb-2">{{ o.modelo }}</div>
+        <div class="order-card-meta d-flex justify-content-between">
+          <span>Cantidad: <strong>{{ o.cantidad }}</strong></span>
+          <span>Etapa: <strong>{{ o.etapa }}</strong></span>
+        </div>
+        <div class="order-card-entrega">Entrega: {{ o.entrega }}</div>
       </div>
-      <div class="cell-muted mb-2">{{ o.modelo }}</div>
-      <div class="order-card-meta d-flex justify-content-between">
-        <span>Cantidad: <strong>{{ o.cantidad }}</strong></span>
-        <span>Etapa: <strong>{{ o.etapa }}</strong></span>
-      </div>
-      <div class="order-card-entrega">Entrega: {{ o.entrega }}</div>
-    </div>
+    }
   </div>
 </div>
 
 <!-- Banner de alerta -->
-<div *ngIf="kpis.length > 2 && kpis[2].valor !== '0'" class="alert-banner d-flex flex-wrap justify-content-between align-items-center gap-2">
-  <span>⚠️ {{ kpis[2].valor }} lotes superaron su fecha de entrega. Revisa el tablero de producción.</span>
-  <a routerLink="/produccion" class="link-warning">Ir a producción →</a>
-</div>
+@if (kpis.length > 2 && kpis[2].valor !== '0') {
+  <div class="alert-banner d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span>⚠️ {{ kpis[2].valor }} lotes superaron su fecha de entrega. Revisa el tablero de producción.</span>
+    <a routerLink="/produccion" class="link-warning">Ir a producción →</a>
+  </div>
+}

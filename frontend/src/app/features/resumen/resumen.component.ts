@@ -5,9 +5,10 @@ import { DashboardService, Kpi, RitmoProduccion, DonutItem, OrdenSeguimiento } f
 Chart.register(...registerables);
 
 @Component({
-  selector: 'app-resumen',
-  templateUrl: './resumen.component.html',
-  styleUrls: ['./resumen.component.scss']
+    selector: 'app-resumen',
+    templateUrl: './resumen.component.html',
+    styleUrls: ['./resumen.component.scss'],
+    standalone: false
 })
 export class ResumenComponent implements OnInit, AfterViewInit {
 
