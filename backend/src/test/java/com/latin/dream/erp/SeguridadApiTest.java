@@ -37,7 +37,19 @@ class SeguridadApiTest {
         when(despachos.obtenerGuia("DS-1")).thenReturn(guia);
         mvc.perform(get("/api/prueba/despachos/DS-1/guia-remision").with(user("chofer").authorities(() -> "conductor")))
             .andExpect(status().isOk()).andExpect(content().contentType("application/pdf"))
-            .andExpect(header().string("Cache-Control","no-store")).andExpect(content().bytes(guia.getContenido()));
+            .andExpect(header().string("Cache-Control","no-store")).andExpect(content().bytes(guia.getContenido()))
+            // M-07: siempre como descarga y aislada, nunca renderizada en el origen de la app
+            .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment;")))
+            .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("sandbox")));
+    }
+
+    @Test void guiaPdfSoloParaGerenciaYDespacho() throws Exception {
+        // M-01: roles sin relación con despachos no descargan datos de cliente/destino
+        for (String rol : new String[]{"vendedora", "contabilidad", "encargado_area", "caja_chica"}) {
+            mvc.perform(get("/api/prueba/despachos/DS-1046/guia-remision").with(user("u").authorities(() -> rol)))
+                .andExpect(status().isForbidden());
+        }
+        verify(despachos, never()).obtenerGuia(any());
     }
 
     @Test void anonimoNoLeeNiModificaDatos() throws Exception {

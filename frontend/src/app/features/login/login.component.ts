@@ -49,9 +49,13 @@ export class LoginComponent {
         this.loading = false;
         this.router.navigate(['/resumen']);
       },
-      error: () => {
+      error: (err) => {
         this.loading = false;
-        this.errorMessage = 'Credenciales inválidas. Verifica tu correo y contraseña.';
+        // M-05: tras varios intentos fallidos el backend responde 429 con el tiempo de espera.
+        const especifico = err?.status === 429 || (err?.status === 401 && err?.error?.codigo === 'USUARIO_INACTIVO');
+        this.errorMessage = especifico
+          ? (err.error?.mensaje || 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.')
+          : 'Credenciales inválidas. Verifica tu correo y contraseña.';
       }
     });
   }

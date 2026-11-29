@@ -2,8 +2,11 @@
 -- Latin Dream · Esquema PostgreSQL (Supabase)
 -- Sistema de trazabilidad de producción — fábrica de colchones (Lima, Perú)
 --
--- El backend aplica este script idempotente antes de validar Hibernate.
--- Con DB_INIT_MODE=never, debe aplicarlo previamente la migración del despliegue.
+-- M-03: migración versionada de Flyway (antes schema.sql se ejecutaba en cada
+-- arranque). Flyway la aplica una sola vez y registra la versión en
+-- flyway_schema_history. En una BD que ya tenía este esquema, Flyway la marca
+-- como línea base (baseline) sin ejecutarla. NUNCA edites una migración ya
+-- aplicada: agrega una nueva V<n>__descripcion.sql.
 --
 -- Los IDs son VARCHAR(36) porque las entidades Java usan String (UUID en texto,
 -- ej. "550e8400-e29b-41d4-a716-446655440000"). Así el validador de Hibernate
@@ -19,7 +22,6 @@ CREATE TABLE IF NOT EXISTS usuarios (
     rol VARCHAR(50) NOT NULL, -- gerente, supervisora, vendedora, encargado_area, contabilidad, caja_chica, conductor
     turno VARCHAR(20),        -- Turno A / Turno B
     activo BOOLEAN NOT NULL DEFAULT TRUE,
-    token_version INTEGER NOT NULL DEFAULT 0, -- A-02: revocación de JWT (claim "ver")
     creado_en TIMESTAMP NOT NULL DEFAULT LOCALTIMESTAMP,
     actualizado_en TIMESTAMP NOT NULL DEFAULT LOCALTIMESTAMP
 );
@@ -139,9 +141,6 @@ CREATE INDEX IF NOT EXISTS idx_usuarios_correo ON usuarios(correo);
 -- ============================================================================
 -- Formato de error de la API: { "codigo": "...", "mensaje": "..." } en español
 -- ============================================================================
-
--- A-02 (seguridad): versión de sesión por usuario. Incrementarla invalida todos sus JWT previos.
-ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
 
 -- Evolución compatible: borradores parciales y solicitudes idempotentes.
 ALTER TABLE ordenes ALTER COLUMN modelo_id DROP NOT NULL;

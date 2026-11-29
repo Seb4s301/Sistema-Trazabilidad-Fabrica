@@ -6,6 +6,17 @@
     <title>Latin Dream · ERP de producción</title>
     <base href="/">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!--
+      M-06: CSP estricta para reducir la superficie de XSS.
+      - script-src 'self': ningún script en línea ni de terceros (el token vive en memoria).
+      - style-src 'unsafe-inline': necesario para los estilos de componentes de Angular.
+      - connect-src: la API propia y, en desarrollo, el backend local (8080/8081).
+      - object-src/frame-src 'none': ningún PDF ni contenido incrustado (M-07).
+      Si se sirve detrás de un servidor web, replica esta política como cabecera HTTP
+      y añade frame-ancestors 'none' (no se admite en <meta>).
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' http://localhost:8080 http://localhost:8081 http://127.0.0.1:8080 http://127.0.0.1:8081; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <link rel="icon" type="image/x-icon" href="favicon.ico">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   </head>

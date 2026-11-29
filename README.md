@@ -201,7 +201,7 @@ Prefijo base: `http://localhost:8080/api/v1`
 8. **`ReporteExcelService`**: Ensambla libros Excel XLSX con estilos, formatos numéricos y metadatos usando Apache POI.
 
 ### Frontend (Angular Services):
-1. **`AuthService`**: Administra sesión en `localStorage`, observables de autenticación e interceptor HTTP Bearer.
+1. **`AuthService`**: Mantiene el access token solo en memoria; el refresh token vive en una cookie `HttpOnly; Secure; SameSite=Strict` que JavaScript no puede leer. Al recargar, la sesión se recupera desde esa cookie. Incluye observables de autenticación e interceptor HTTP Bearer con renovación automática.
 2. **`OrdenesService`**: Consume `/api/v1/ordenes` y `/api/v1/catalogos` para listas y creación de pedidos.
 3. **`ProduccionService`**: Conecta el tablero Kanban interactivo y emite avances de área.
 4. **`DashboardService`**: Proporciona datos para Chart.js y tarjetas métricas.
@@ -232,7 +232,7 @@ Prefijo base: `http://localhost:8080/api/v1`
 cd backend
 mvn spring-boot:run
 ```
-*El backend iniciará en `http://localhost:8080/api/v1` y aplicará `backend/src/main/resources/schema.sql` y validará las tablas. La semilla solo se activa con `APP_SEED_ENABLED=true`.*
+*El backend iniciará en `http://localhost:8080/api/v1` aplicará con Flyway las migraciones pendientes de `backend/src/main/resources/db/migration` y validará las tablas. La semilla solo se activa con `APP_SEED_ENABLED=true`.*
 
 ### 3. Ejecutar el Frontend:
 ```bash
@@ -277,13 +277,13 @@ Con `APP_SEED_ENABLED=true` se crean los siguientes usuarios si la tabla está v
 - **Despachos anteriores sin asociaciones:** se pueden asociar sus lotes desde Editar, incluso si ya estaban en tránsito. No se permite confirmar entregas sin lotes.
 - **Comisiones:** Estimado / Sin tarifa → Pendiente (liquidado, tras entrega total) → Pagado (con referencia). No se ejecutan transferencias bancarias: se registra un pago realizado.
 - **Modelos y tarifas:** gerencia y supervisión gestionan el catálogo desde `/administracion`. Las especificaciones de modelos usados quedan protegidas; pueden desactivarse. Las vigencias de tarifas no se solapan y los importes liquidados permanecen inmutables.
-- **Acceso:** sin Recordarme, la sesión usa `sessionStorage`; al marcarlo usa `localStorage`. La recuperación de contraseña queda pendiente de definición; la interfaz informa de ello.
+- **Acceso:** ningún token se guarda en `localStorage` ni `sessionStorage`. Sin Recordarme, la cookie de sesión se borra al cerrar el navegador; al marcarlo, persiste 7 días. Tras 5 intentos fallidos el correo se bloquea 15 minutos. La recuperación de contraseña queda pendiente de definición; la interfaz informa de ello.
 - **Encabezado:** búsqueda por orden o modelo y consulta de alertas de retraso actuales.
 
 ### Comprobaciones locales
 
 `mvn test` ejecuta pruebas de permisos y regresión, además de recorridos con repositorios y transacciones reales sobre H2 aislada. El bloqueo asesor específico de PostgreSQL se sustituye en esas pruebas; nunca se escriben datos de prueba en Supabase. `npm test` comprueba edición, reintentos, sesiones y cantidades de despacho. `npm run build` valida las plantillas Angular y genera producción.
 
-La actualización de `schema.sql` agrega el área a tarifas y liquidaciones, conserva los registros anteriores en Tapicería y permite una liquidación por orden y área. Se aplica al iniciar el backend con `DB_INIT_MODE=always`; si la inicialización está desactivada, se debe aplicar esa actualización antes de iniciar la nueva versión. Carpintería y Cabeceras requieren sus propias tarifas; hasta configurarlas, sus comisiones muestran «Sin tarifa».
+La migración V1 agrega el área a tarifas y liquidaciones, conserva los registros anteriores en Tapicería y permite una liquidación por orden y área. Flyway la aplica al iniciar el backend. Carpintería y Cabeceras requieren sus propias tarifas; hasta configurarlas, sus comisiones muestran «Sin tarifa».
 
 Las subáreas de comisiones son Tapicería 1, 2 y 3; Carpintería - Tarimas 1 y 2; Carpintería - Cabeceras 1 y 2. Cabeceras permanece como área única. Las tarifas y liquidaciones son independientes por subárea. La API acepta `subarea` (`tapiceria-1` a `tapiceria-3`, `carpinteria-tarimas-1/2`, `carpinteria-cabeceras-1/2`, `cabeceras`); si se omite, usa la primera subárea del área. La actualización SQL conserva los registros anteriores en Tapicería 1 o Carpintería - Tarimas 1 según corresponda, y mantiene Cabeceras sin subdividir. No se duplican tarifas ni pagos históricos.

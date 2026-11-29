@@ -52,7 +52,7 @@ class RegresionesServiceTest {
             sql.execute("CREATE UNIQUE INDEX uq_liquidaciones_orden_area ON liquidaciones_comision(orden_id,area)");
             sql.execute("INSERT INTO precios_comision(id,area) VALUES ('t','tapiceria'),('c','carpinteria'),('h','cabeceras')");
             sql.execute("INSERT INTO liquidaciones_comision(id,orden_id,area) VALUES ('l','o','tapiceria')");
-            String esquema=new String(getClass().getResourceAsStream("/schema.sql").readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+            String esquema=new String(getClass().getResourceAsStream("/db/migration/V1__esquema_inicial.sql").readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
             var migracion=new org.springframework.core.io.ByteArrayResource(esquema.substring(esquema.indexOf("-- Comisiones independientes por área")).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(conexion,migracion);
             var rs=sql.executeQuery("SELECT subarea FROM precios_comision WHERE id='c'"); rs.next(); assertEquals("carpinteria-tarimas-1",rs.getString(1));

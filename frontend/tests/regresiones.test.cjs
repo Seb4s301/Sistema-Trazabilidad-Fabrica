@@ -6,6 +6,12 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const crypto = require('node:crypto').webcrypto;
 
+class HttpHeaders {
+  constructor(valores = {}) { this.valores = new Map(Object.entries(valores)); }
+  set(k, v) { const h = new HttpHeaders(); h.valores = new Map(this.valores); h.valores.set(k, v); return h; }
+  get(k) { return this.valores.has(k) ? this.valores.get(k) : null; }
+}
+
 function load(file, service = {}, globals = {}) {
   const exports = {};
   const core = {
@@ -15,7 +21,7 @@ function load(file, service = {}, globals = {}) {
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/app', file), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, experimentalDecorators: true }
   }).outputText;
-  vm.runInNewContext(code, { exports, require: name => name === '@angular/core' ? core : name === 'rxjs' ? require('rxjs') : name.includes('environments/environment') ? { environment: { apiBaseUrl: '/api/v1' } } : {}, Date, Number, Set, Map, crypto, atob, TextDecoder, history: {}, alert() {}, ...globals });
+  vm.runInNewContext(code, { exports, require: name => name === '@angular/core' ? core : name === 'rxjs' ? require('rxjs') : name === '@angular/common/http' ? { HttpHeaders } : name.includes('environments/environment') ? { environment: { apiBaseUrl: '/api/v1' } } : {}, Date, Number, Set, Map, crypto, atob, TextDecoder, history: {}, alert() {}, ...globals });
   return exports;
 }
 
@@ -152,44 +158,45 @@ test('retomar y confirmar un borrador actualiza el existente sin crear otro', ()
   assert.equal(operaciones[0][1], 'id-1'); assert.equal(operaciones[1][1], 'id-1');
 });
 
-test('Recordarme usa almacenamiento persistente y sin marcar usa la sesión', () => {
-  class Storage { constructor() { this.items = new Map(); } getItem(k) { return this.items.get(k) || null; } setItem(k,v) { this.items.set(k,v); } removeItem(k) { this.items.delete(k); } }
+test('M-06: ningún token se guarda en el navegador y Recordarme se envía al backend', () => {
+  class Storage { constructor() { this.items = new Map([['token', 'viejo'], ['refreshToken', 'viejo']]); } getItem(k) { return this.items.get(k) || null; } setItem(k,v) { this.items.set(k,v); } removeItem(k) { this.items.delete(k); } }
   const localStorage = new Storage(), sessionStorage = new Storage();
   const token = 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now()/1000)+3600, turno: 'Turno B' })).toString('base64url') + '.firma';
-  const { AuthService } = load('core/auth.service.ts', {}, { localStorage, sessionStorage });
-  const auth = new AuthService({ post: () => of({ token, nombre: 'Usuario', correo: 'u@test.local', rol: 'gerente' }) }, { navigate() {} });
-  auth.login({ correo: 'u@test.local', password: 'clave' }, false).subscribe();
-  assert.equal(sessionStorage.getItem('token'), token); assert.equal(localStorage.getItem('token'), null); assert.equal(auth.tieneToken(), true);
-  auth.login({ correo: 'u@test.local', password: 'clave' }, true).subscribe();
-  assert.equal(localStorage.getItem('token'), token); assert.equal(sessionStorage.getItem('token'), null);
-  auth.logout(); assert.equal(auth.getToken(), null);
-});
-
-test('logout revoca la sesión en el backend antes de limpiar y guarda el refresh token', () => {
-  class Storage { constructor() { this.items = new Map(); } getItem(k) { return this.items.get(k) || null; } setItem(k,v) { this.items.set(k,v); } removeItem(k) { this.items.delete(k); } }
-  const localStorage = new Storage(), sessionStorage = new Storage();
-  const jwt = (exp) => 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({ exp })).toString('base64url') + '.firma';
-  const ahora = Math.floor(Date.now()/1000);
-  const access = jwt(ahora + 3600), refresh = jwt(ahora + 86400);
   const llamadas = [];
-  const http = { post: (url, body, opciones) => {
-    llamadas.push({ url, body, auth: opciones?.headers?.Authorization, tokenEnStorage: sessionStorage.getItem('token') });
-    return of(url.endsWith('/login') ? { token: access, refreshToken: refresh, nombre: 'U', correo: 'u@test.local', rol: 'gerente' } : null);
-  } };
+  const http = { post: (url, body, opciones) => { llamadas.push({ url, body, opciones }); return of({ token, nombre: 'Usuario', correo: 'u@test.local', rol: 'gerente' }); } };
   const { AuthService } = load('core/auth.service.ts', {}, { localStorage, sessionStorage });
   const auth = new AuthService(http, { navigate() {} });
+  assert.equal(localStorage.getItem('token'), null, 'borra tokens que dejaron versiones anteriores');
+  assert.equal(sessionStorage.getItem('refreshToken'), null);
+  assert.equal(auth.tieneToken(), false);
+
+  auth.login({ correo: 'u@test.local', password: 'clave' }, true).subscribe();
+  assert.equal(llamadas[0].body.recordar, true);
+  assert.equal(llamadas[0].opciones.withCredentials, true, 'la cookie HttpOnly del refresh necesita credenciales');
+  assert.equal(auth.getToken(), token); assert.equal(auth.tieneToken(), true);
+  assert.equal(auth.getUsuario().turno, 'Turno B');
+  assert.equal(localStorage.items.size + sessionStorage.items.size, 0, 'nada queda en localStorage/sessionStorage');
+});
+
+test('logout revoca en el backend con el token antes de limpiar la memoria', () => {
+  const token = 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now()/1000)+3600 })).toString('base64url') + '.firma';
+  const llamadas = [];
+  let auth;
+  const http = { post: (url, body, opciones) => {
+    llamadas.push({ url, opciones, tokenEnMemoria: auth.getToken() });
+    return of(url.endsWith('/logout') ? null : { token, nombre: 'U', correo: 'u@test.local', rol: 'gerente' });
+  } };
+  const { AuthService } = load('core/auth.service.ts', {}, { localStorage: { removeItem() {} }, sessionStorage: { removeItem() {} } });
+  auth = new AuthService(http, { navigate() {} });
   auth.login({ correo: 'u@test.local', password: 'clave' }).subscribe();
-  assert.equal(auth.getRefreshToken(), refresh);
   auth.logout();
   const revocacion = llamadas.find(l => l.url.endsWith('/auth/logout'));
   assert.ok(revocacion, 'logout() debe llamar a /auth/logout');
-  assert.equal(revocacion.auth, `Bearer ${access}`);
-  assert.equal(revocacion.tokenEnStorage, access, 'la revocación se dispara antes de limpiar el almacenamiento');
-  assert.equal(auth.getToken(), null); assert.equal(auth.getRefreshToken(), null); assert.equal(auth.tieneToken(), false);
-
-  // access vencido pero refresh vigente: tieneToken() mantiene la sesión para que el interceptor la renueve
-  sessionStorage.setItem('token', jwt(ahora - 10)); sessionStorage.setItem('refreshToken', refresh);
-  assert.equal(auth.tieneToken(), true);
+  assert.equal(revocacion.tokenEnMemoria, token, 'la revocación se dispara antes de limpiar la sesión');
+  assert.equal(revocacion.opciones.withCredentials, true, 'envía la cookie para que el backend la revoque y la borre');
+  assert.equal(revocacion.opciones.headers.get('Authorization'), `Bearer ${token}`);
+  assert.equal(revocacion.opciones.headers.get('X-Requested-With'), 'XMLHttpRequest');
+  assert.equal(auth.getToken(), null); assert.equal(auth.tieneToken(), false); assert.equal(auth.getUsuario(), null);
 });
 
 test('programar permite lote completo o parcial y rechaza sobreasignar', () => {

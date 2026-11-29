@@ -4,30 +4,38 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.latin.dream.erp.domain.entity.Usuario;
 import com.latin.dream.erp.domain.repository.UsuarioRepository;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * A-02 / A-03 de extremo a extremo (HTTP + filtro JWT + BD H2).
+ * A-02 / A-03 / M-05 / M-06 de extremo a extremo (HTTP + filtro JWT + BD H2).
  */
 @SpringBootTest(properties = {
     "spring.datasource.url=jdbc:h2:mem:sesiones;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa", "spring.datasource.password=",
     "spring.jpa.hibernate.ddl-auto=create-drop", "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
-    "spring.jpa.show-sql=false", "spring.sql.init.mode=never", "app.seed.enabled=false",
+    "spring.jpa.show-sql=false", "spring.sql.init.mode=never", "spring.flyway.enabled=false", "app.seed.enabled=false",
     "jwt.secret=clave-de-prueba-aislada-de-mas-de-32-bytes", "jwt.expiration=3600000", "api.prefix=/api/v1"
 })
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD) // limitador de login limpio por prueba
 class SesionIntegracionTest {
+
+    static final String COOKIE = "ld_refresh";
 
     @Autowired MockMvc mvc;
     @Autowired UsuarioRepository usuarios;
@@ -42,51 +50,104 @@ class SesionIntegracionTest {
             .password(encoder.encode("Clave-Segura-2")).activo(true).build());
     }
 
-    JsonNode login(String correo, String password) throws Exception {
-        String body = mvc.perform(post("/api/v1/auth/login").contentType("application/json")
-                .content(json.writeValueAsString(java.util.Map.of("correo", correo, "password", password))))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return json.readTree(body);
+    MvcResult login(String correo, String password, boolean recordar) throws Exception {
+        return mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                .content(json.writeValueAsString(Map.of("correo", correo, "password", password, "recordar", recordar))))
+            .andExpect(status().isOk()).andReturn();
     }
 
-    @Test void logoutRevocaAccessYRefreshTokenDeInmediato() throws Exception {
-        JsonNode sesion = login("gerente@ejemplo.test", "Clave-Segura-1");
-        String access = sesion.get("token").asText();
-        String refresh = sesion.get("refreshToken").asText();
-        assertEquals(3600, sesion.get("expiraEn").asLong());
+    String token(MvcResult r) throws Exception {
+        return json.readTree(r.getResponse().getContentAsString()).get("token").asText();
+    }
+
+    Cookie refresh(MvcResult r) {
+        Cookie c = r.getResponse().getCookie(COOKIE);
+        assertNotNull(c, "el login/refresh debe entregar la cookie del refresh token");
+        return c;
+    }
+
+    @Test void refreshTokenSoloViajaEnCookieHttpOnlySecureSameSiteStrict() throws Exception {
+        MvcResult sesion = login("gerente@ejemplo.test", "Clave-Segura-1", false);
+        JsonNode cuerpo = json.readTree(sesion.getResponse().getContentAsString());
+        assertFalse(cuerpo.has("refreshToken"), "M-06: el refresh token no debe ser legible por JavaScript");
+        assertEquals(3600, cuerpo.get("expiraEn").asLong());
+
+        String setCookie = sesion.getResponse().getHeader("Set-Cookie");
+        assertTrue(setCookie.contains("HttpOnly"));
+        assertTrue(setCookie.contains("Secure"));
+        assertTrue(setCookie.contains("SameSite=Strict"));
+        assertTrue(setCookie.contains("Path=/api/v1/auth"));
+        assertFalse(setCookie.contains("Max-Age"), "sin Recordarme la cookie es de sesión");
+
+        String persistente = login("gerente@ejemplo.test", "Clave-Segura-1", true).getResponse().getHeader("Set-Cookie");
+        assertTrue(persistente.contains("Max-Age=604800"), "con Recordarme la cookie persiste 7 días");
+    }
+
+    @Test void logoutRevocaAccessYRefreshDeInmediatoYBorraLaCookie() throws Exception {
+        MvcResult sesion = login("gerente@ejemplo.test", "Clave-Segura-1", true);
+        String access = token(sesion);
+        Cookie refresh = refresh(sesion);
 
         mvc.perform(get("/api/v1/catalogos").header("Authorization", "Bearer " + access)).andExpect(status().isOk());
-        // un refresh token no sirve para llamar a la API
-        mvc.perform(get("/api/v1/catalogos").header("Authorization", "Bearer " + refresh)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/catalogos").header("Authorization", "Bearer " + refresh.getValue())).andExpect(status().isUnauthorized());
 
-        mvc.perform(post("/api/v1/auth/logout").header("Authorization", "Bearer " + access)).andExpect(status().isNoContent());
+        MvcResult salida = mvc.perform(post("/api/v1/auth/logout").header("Authorization", "Bearer " + access)
+                .header("X-Requested-With", "XMLHttpRequest").cookie(refresh))
+            .andExpect(status().isNoContent()).andReturn();
+        assertEquals(0, salida.getResponse().getCookie(COOKIE).getMaxAge(), "logout borra la cookie");
 
         mvc.perform(get("/api/v1/catalogos").header("Authorization", "Bearer " + access)).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/auth/refresh").contentType("application/json")
-                .content(json.writeValueAsString(java.util.Map.of("refreshToken", refresh))))
+        mvc.perform(post("/api/v1/auth/refresh").header("X-Requested-With", "XMLHttpRequest").cookie(refresh))
             .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.codigo").value("SESION_INVALIDA"));
-        // tras volver a iniciar sesión todo funciona de nuevo
-        String nuevo = login("gerente@ejemplo.test", "Clave-Segura-1").get("token").asText();
+
+        String nuevo = token(login("gerente@ejemplo.test", "Clave-Segura-1", false));
         mvc.perform(get("/api/v1/catalogos").header("Authorization", "Bearer " + nuevo)).andExpect(status().isOk());
     }
 
-    @Test void refreshEmiteUnParNuevoYUnAccessTokenNoSirveParaRefrescar() throws Exception {
-        JsonNode sesion = login("gerente@ejemplo.test", "Clave-Segura-1");
-        String body = mvc.perform(post("/api/v1/auth/refresh").contentType("application/json")
-                .content(json.writeValueAsString(java.util.Map.of("refreshToken", sesion.get("refreshToken").asText()))))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        String access = json.readTree(body).get("token").asText();
-        mvc.perform(get("/api/v1/catalogos").header("Authorization", "Bearer " + access)).andExpect(status().isOk());
+    @Test void logoutSoloConLaCookieTambienRevoca() throws Exception {
+        MvcResult sesion = login("gerente@ejemplo.test", "Clave-Segura-1", false);
+        mvc.perform(post("/api/v1/auth/logout").header("X-Requested-With", "XMLHttpRequest").cookie(refresh(sesion)))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/catalogos").header("Authorization", "Bearer " + token(sesion))).andExpect(status().isUnauthorized());
+    }
 
-        mvc.perform(post("/api/v1/auth/refresh").contentType("application/json")
-                .content(json.writeValueAsString(java.util.Map.of("refreshToken", sesion.get("token").asText()))))
+    @Test void refreshConCookieRotaYConservaRecordarme() throws Exception {
+        MvcResult sesion = login("gerente@ejemplo.test", "Clave-Segura-1", true);
+        MvcResult renovada = mvc.perform(post("/api/v1/auth/refresh").header("X-Requested-With", "XMLHttpRequest").cookie(refresh(sesion)))
+            .andExpect(status().isOk()).andReturn();
+        assertTrue(renovada.getResponse().getHeader("Set-Cookie").contains("Max-Age=604800"));
+        mvc.perform(get("/api/v1/catalogos").header("Authorization", "Bearer " + token(renovada))).andExpect(status().isOk());
+
+        // sin cookie, o sin la cabecera anti-CSRF, no se renueva
+        mvc.perform(post("/api/v1/auth/refresh").header("X-Requested-With", "XMLHttpRequest")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/refresh").cookie(refresh(sesion))).andExpect(status().isBadRequest());
+        // un access token puesto en la cookie no sirve para renovar
+        mvc.perform(post("/api/v1/auth/refresh").header("X-Requested-With", "XMLHttpRequest").cookie(new Cookie(COOKIE, token(sesion))))
             .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/auth/logout")).andExpect(status().isUnauthorized());
+    }
+
+    @Test void loginSeBloqueaTrasVariosFallosYNoRevelaSiElCorreoExiste() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                    .content("{\"correo\":\"gerente@ejemplo.test\",\"password\":\"mala-" + i + "\"}"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.codigo").value("CREDENCIALES_INVALIDAS"));
+        }
+        // bloqueado incluso con la contraseña correcta
+        mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                .content("{\"correo\":\"gerente@ejemplo.test\",\"password\":\"Clave-Segura-1\"}"))
+            .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"))
+            .andExpect(jsonPath("$.codigo").value("DEMASIADOS_INTENTOS"));
+        // un correo inexistente responde igual que uno real con contraseña errónea
+        mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                .content("{\"correo\":\"nadie@ejemplo.test\",\"password\":\"x\"}"))
+            .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.codigo").value("CREDENCIALES_INVALIDAS"));
+        // otros usuarios no quedan afectados
+        login("chofer@ejemplo.test", "Clave-Segura-2", false);
     }
 
     @Test void catalogoGeneralNoExponeUsuariosYElListadoEsSoloParaAdministracion() throws Exception {
-        String chofer = login("chofer@ejemplo.test", "Clave-Segura-2").get("token").asText();
-        String gerente = login("gerente@ejemplo.test", "Clave-Segura-1").get("token").asText();
+        String chofer = token(login("chofer@ejemplo.test", "Clave-Segura-2", false));
+        String gerente = token(login("gerente@ejemplo.test", "Clave-Segura-1", false));
 
         String catalogo = mvc.perform(get("/api/v1/catalogos").header("Authorization", "Bearer " + chofer))
             .andExpect(status().isOk()).andExpect(jsonPath("$.usuarios").doesNotExist())

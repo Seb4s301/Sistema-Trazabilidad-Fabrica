@@ -1,6 +1,5 @@
 import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 import { Despacho, DespachosService } from '../../core/services/despachos.service';
 
@@ -12,16 +11,15 @@ import { Despacho, DespachosService } from '../../core/services/despachos.servic
 })
 export class DetalleDespachoModalComponent implements AfterViewInit, OnDestroy {
   private servicio = inject(DespachosService);
-  private sanitizer = inject(DomSanitizer);
   @Input({ required: true }) despacho!: Despacho;
   @Input() puedeEditar = false;
   @Input() puedeCambiarEstado = false;
+  /** M-01: solo gerencia/despacho pueden descargar la guía (el backend también lo exige). */
+  @Input() puedeVerGuia = false;
   @Output() cerrado = new EventEmitter<void>();
   @Output() editar = new EventEmitter<Despacho>();
   @Output() cambiarEstado = new EventEmitter<Despacho>();
   @ViewChild('dialogo') dialogo!: ElementRef<HTMLDialogElement>;
-  guiaUrl = '';
-  guiaVista: SafeResourceUrl | null = null;
   cargandoGuia = false;
   errorGuia = '';
   private peticion?: Subscription;
@@ -30,17 +28,32 @@ export class DetalleDespachoModalComponent implements AfterViewInit, OnDestroy {
     this.dialogo.nativeElement.showModal();
   }
 
-  cargarGuia(): void {
-    if (this.cargandoGuia || this.guiaUrl) return;
+  /**
+   * M-07: la guía la subió otro usuario, así que nunca se renderiza dentro de la app
+   * (sin iframe ni bypassSecurityTrust*). Se descarga como archivo con un tipo genérico
+   * para que el navegador no lo abra en el origen de la aplicación.
+   */
+  descargarGuia(): void {
+    if (this.cargandoGuia) return;
     this.cargandoGuia = true; this.errorGuia = '';
     this.peticion = this.servicio.guiaRemision(this.despacho.codigo).subscribe({
       next: pdf => {
-        this.guiaUrl = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
-        this.guiaVista = this.sanitizer.bypassSecurityTrustResourceUrl(this.guiaUrl);
+        const url = URL.createObjectURL(new Blob([pdf], { type: 'application/octet-stream' }));
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = this.nombreArchivo();
+        enlace.rel = 'noopener';
+        enlace.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
         this.cargandoGuia = false;
       },
-      error: () => { this.cargandoGuia = false; this.errorGuia = 'No se pudo abrir la guía de remisión. Vuelve a intentarlo.'; }
+      error: () => { this.cargandoGuia = false; this.errorGuia = 'No se pudo descargar la guía de remisión. Vuelve a intentarlo.'; }
     });
+  }
+
+  private nombreArchivo(): string {
+    const base = (this.despacho.guiaRemisionNombre || `guia-remision-${this.despacho.codigo}`).replace(/[^\w .-]/g, '_');
+    return base.toLowerCase().endsWith('.pdf') ? base : `${base}.pdf`;
   }
 
   cerrar(): void { this.cerrado.emit(); }
@@ -53,7 +66,6 @@ export class DetalleDespachoModalComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.peticion?.unsubscribe();
-    if (this.guiaUrl) URL.revokeObjectURL(this.guiaUrl);
     this.dialogo.nativeElement.close();
   }
 }

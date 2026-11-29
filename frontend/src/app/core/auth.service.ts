@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, catchError, finalize, map, of, shareReplay, switchMap, tap, throwError, timeout } from 'rxjs';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { BehaviorSubject, Observable, catchError, finalize, map, of, shareReplay, tap, timeout } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../environments/environment';
 
@@ -15,8 +15,6 @@ export interface Usuario {
 
 export interface AuthResponse {
   token: string;
-  /** A-02: token de larga duración para renovar el access token sin pedir la contraseña. */
-  refreshToken?: string;
   /** Vida del access token en segundos. */
   expiraEn?: number;
   tipo: string;
@@ -30,57 +28,69 @@ export interface AuthRequest {
   password: string;
 }
 
-const CLAVES = ['token', 'refreshToken', 'usuario'] as const;
+/** Claves que versiones anteriores guardaban en el navegador; se borran al arrancar. */
+const CLAVES_LEGADAS = ['token', 'refreshToken', 'usuario'];
 
+/**
+ * M-06: ningún token se guarda en localStorage/sessionStorage.
+ * - Access token (1 h): solo en memoria de esta pestaña.
+ * - Refresh token: cookie HttpOnly; Secure; SameSite=Strict que pone el backend y que
+ *   JavaScript no puede leer. Al recargar la página, {@link restaurarSesion} la canjea
+ *   por un access token nuevo.
+ */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
 
   private apiUrl = `${environment.apiBaseUrl}/auth`;
-  private currentUserSubject = new BehaviorSubject<Usuario | null>(this.getUsuario());
+  private token: string | null = null;
+
+  private currentUserSubject = new BehaviorSubject<Usuario | null>(null);
   public currentUser$ = this.currentUserSubject.asObservable();
 
-  private isAuthenticatedSubject = new BehaviorSubject<boolean>(this.tieneToken());
+  private isAuthenticatedSubject = new BehaviorSubject<boolean>(false);
   public isAuthenticated$ = this.isAuthenticatedSubject.asObservable();
 
-  /** Refresco en curso compartido: varias peticiones con 401 simultáneo provocan un único /refresh. */
+  /** Refresco en curso compartido: varios 401 simultáneos provocan un único /refresh. */
   private refresco$: Observable<string> | null = null;
 
-  constructor(private http: HttpClient, private router: Router) {}
+  /** Cabecera anti-CSRF que el backend exige en refresh/logout (fuerza preflight CORS). */
+  private readonly ajax = new HttpHeaders({ 'X-Requested-With': 'XMLHttpRequest' });
+
+  constructor(private http: HttpClient, private router: Router) {
+    for (const storage of [localStorage, sessionStorage]) CLAVES_LEGADAS.forEach(k => storage.removeItem(k));
+  }
 
   login(request: AuthRequest, recordar = false): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/login`, request).pipe(
-      tap(response => this.guardarSesion(response, recordar ? localStorage : sessionStorage))
+    return this.http.post<AuthResponse>(`${this.apiUrl}/login`, { ...request, recordar }, { withCredentials: true }).pipe(
+      tap(response => this.guardarSesion(response))
     );
   }
 
   /**
-   * A-02: logout real. Primero dispara la revocación en el backend (sube token_version y
-   * con ello invalida access y refresh tokens en todos los dispositivos) y después limpia
-   * el almacenamiento local. La revocación usa los tokens capturados, de modo que la UI
-   * sale al instante aunque la red tarde; si el access token ya venció, se renueva con el
-   * refresh token solo para poder revocarlo.
+   * Se ejecuta al iniciar la app: si el navegador tiene la cookie de refresh vigente,
+   * recupera la sesión sin pedir la contraseña. Nunca falla (devuelve false si no hay sesión).
+   */
+  restaurarSesion(): Observable<boolean> {
+    return this.refrescar().pipe(map(() => true), timeout(10000), catchError(() => of(false)));
+  }
+
+  /**
+   * A-02 / M-06: logout real. Primero dispara la revocación en el backend (sube token_version,
+   * invalidando access y refresh tokens en todos los dispositivos, y borra la cookie) y después
+   * limpia la sesión local. Si el access token ya venció, el backend revoca usando la cookie.
    */
   logout(): void {
-    const access = this.getToken();
-    const refresh = this.getRefreshToken();
-    const revocar$: Observable<string | null> = access && this.vigente(access)
-      ? of(access)
-      : refresh && this.vigente(refresh)
-        ? this.http.post<AuthResponse>(`${this.apiUrl}/refresh`, { refreshToken: refresh }).pipe(map(r => r.token))
-        : of(null);
-    revocar$.pipe(
-      switchMap((token): Observable<unknown> => token
-        ? this.http.post<void>(`${this.apiUrl}/logout`, {}, { headers: { Authorization: `Bearer ${token}` } })
-        : of(null)),
-      timeout(10000),
-      catchError(() => of(null))
-    ).subscribe();
+    const token = this.token;
+    const headers = token ? this.ajax.set('Authorization', `Bearer ${token}`) : this.ajax;
+    this.http.post<void>(`${this.apiUrl}/logout`, {}, { headers, withCredentials: true })
+      .pipe(timeout(10000), catchError(() => of(null)))
+      .subscribe();
     this.cerrarSesionLocal();
   }
 
-  /** Limpia la sesión del navegador sin llamar al backend (p. ej. cuando el servidor ya respondió 401). */
+  /** Limpia la sesión en memoria sin llamar al backend (p. ej. cuando el servidor ya respondió 401). */
   cerrarSesionLocal(): void {
-    for (const storage of [localStorage, sessionStorage]) CLAVES.forEach(k => storage.removeItem(k));
+    this.token = null;
     this.refresco$ = null;
     this.currentUserSubject.next(null);
     this.isAuthenticatedSubject.next(false);
@@ -88,16 +98,13 @@ export class AuthService {
   }
 
   /**
-   * A-02: canjea el refresh token por un par nuevo (rotación) y devuelve el access token nuevo.
-   * Si el backend lo rechaza (revocado, vencido, usuario inactivo) el observable falla.
+   * Canjea la cookie de refresh por un access token nuevo (el backend rota la cookie).
+   * Si el backend la rechaza (revocada, vencida, usuario inactivo) el observable falla.
    */
   refrescar(): Observable<string> {
-    const refreshToken = this.getRefreshToken();
-    if (!refreshToken || !this.vigente(refreshToken)) return throwError(() => new Error('Sesión expirada'));
     if (!this.refresco$) {
-      const storage = localStorage.getItem('refreshToken') ? localStorage : sessionStorage;
-      this.refresco$ = this.http.post<AuthResponse>(`${this.apiUrl}/refresh`, { refreshToken }).pipe(
-        tap(response => this.guardarSesion(response, storage)),
+      this.refresco$ = this.http.post<AuthResponse>(`${this.apiUrl}/refresh`, {}, { headers: this.ajax, withCredentials: true }).pipe(
+        tap(response => this.guardarSesion(response)),
         map(response => response.token),
         finalize(() => { this.refresco$ = null; }),
         shareReplay(1)
@@ -107,50 +114,33 @@ export class AuthService {
   }
 
   getToken(): string | null {
-    return sessionStorage.getItem('token') || localStorage.getItem('token');
-  }
-
-  getRefreshToken(): string | null {
-    return sessionStorage.getItem('refreshToken') || localStorage.getItem('refreshToken');
+    return this.token;
   }
 
   getUsuario(): Usuario | null {
-    const u = sessionStorage.getItem('usuario') || localStorage.getItem('usuario');
-    try { return u ? JSON.parse(u) : null; } catch { return null; }
+    return this.currentUserSubject.value;
   }
 
-  /** Hay sesión si el access token sigue vigente o si aún se puede renovar con el refresh token. */
+  /** Hay sesión si existe un access token en memoria (si venció, el interceptor lo renueva). */
   tieneToken(): boolean {
-    const token = this.getToken();
-    const refresh = this.getRefreshToken();
-    return (!!token && this.vigente(token)) || (!!refresh && this.vigente(refresh));
+    return !!this.token;
   }
 
-  private guardarSesion(response: AuthResponse, storage: Storage): void {
-    for (const s of [localStorage, sessionStorage]) CLAVES.forEach(k => s.removeItem(k));
-    const usuario: Usuario = {
+  private guardarSesion(response: AuthResponse): void {
+    this.token = response.token;
+    this.currentUserSubject.next({
       nombre: response.nombre,
       correo: response.correo,
       rol: response.rol,
       turno: this.turnoDelToken(response.token)
-    };
-    storage.setItem('token', response.token);
-    if (response.refreshToken) storage.setItem('refreshToken', response.refreshToken);
-    storage.setItem('usuario', JSON.stringify(usuario));
-    this.currentUserSubject.next(usuario);
+    });
     this.isAuthenticatedSubject.next(true);
   }
 
-  private payload(token: string): any {
-    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
-  }
-
-  private vigente(token: string): boolean {
-    try { return this.payload(token).exp * 1000 > Date.now(); } catch { return false; }
-  }
-
   private turnoDelToken(token: string): string | undefined {
-    try { return this.payload(token).turno; } catch { return undefined; }
+    try {
+      return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))).turno;
+    } catch { return undefined; }
   }
 
   puedeCrearOrden(): boolean {
@@ -171,5 +161,10 @@ export class AuthService {
   puedeGestionarDespacho(): boolean {
     const usuario = this.getUsuario();
     return ['gerente', 'supervisora', 'conductor'].includes(usuario?.rol ?? '');
+  }
+
+  /** M-01: la guía de remisión solo la descargan gerencia y despacho (mismo criterio que el backend). */
+  puedeVerGuiaRemision(): boolean {
+    return this.puedeGestionarDespacho();
   }
 }

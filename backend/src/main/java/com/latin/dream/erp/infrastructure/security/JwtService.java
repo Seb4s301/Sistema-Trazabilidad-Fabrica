@@ -26,6 +26,8 @@ public class JwtService {
     public static final String CLAIM_TIPO = "typ";
     public static final String TIPO_ACCESS = "access";
     public static final String TIPO_REFRESH = "refresh";
+    /** M-06: el refresh token recuerda si la sesión es persistente ("Recordarme") para conservarlo al rotar. */
+    public static final String CLAIM_RECORDAR = "rem";
 
     @Autowired
     private JwtConfig jwtConfig;
@@ -65,8 +67,23 @@ public class JwtService {
             .compact();
     }
 
-    public String generarRefreshToken(Usuario usuario) {
-        return construir(usuario, TIPO_REFRESH, jwtConfig.getRefreshExpiration()).compact();
+    public String generarRefreshToken(Usuario usuario, boolean recordar) {
+        return construir(usuario, TIPO_REFRESH, jwtConfig.getRefreshExpiration())
+            .claim(CLAIM_RECORDAR, recordar)
+            .compact();
+    }
+
+    /** Indica si un refresh token (ya validado) pertenece a una sesión "Recordarme". */
+    public boolean esSesionRecordada(String refreshToken) {
+        try {
+            return Boolean.TRUE.equals(extraerClaim(refreshToken, c -> c.get(CLAIM_RECORDAR, Boolean.class)));
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    public long getExpiracionRefreshSegundos() {
+        return jwtConfig.getRefreshExpiration() / 1000;
     }
 
     private JwtBuilder construir(Usuario usuario, String tipo, long duracionMs) {

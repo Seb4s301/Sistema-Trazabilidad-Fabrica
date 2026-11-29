@@ -54,14 +54,14 @@ class JwtSeguridadTest {
     @Test void tokenRevocadoPorCambioDeVersionYaNoEsValido() {
         JwtService jwt = servicio(config(CLAVE));
         String access = jwt.generarToken(usuario(0));
-        String refresh = jwt.generarRefreshToken(usuario(0));
+        String refresh = jwt.generarRefreshToken(usuario(0), false);
         assertFalse(jwt.esValido(access, usuario(1)));
         assertFalse(jwt.esRefreshValido(refresh, usuario(1)));
     }
 
     @Test void refreshTokenNoSirveComoAccessNiAlReves() {
         JwtService jwt = servicio(config(CLAVE));
-        assertFalse(jwt.esValido(jwt.generarRefreshToken(usuario(0)), usuario(0)));
+        assertFalse(jwt.esValido(jwt.generarRefreshToken(usuario(0), false), usuario(0)));
         assertFalse(jwt.esRefreshValido(jwt.generarToken(usuario(0)), usuario(0)));
     }
 

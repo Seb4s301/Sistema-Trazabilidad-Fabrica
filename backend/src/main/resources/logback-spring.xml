@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<configuration scan="true" scanPeriod="30 seconds">
+<configuration>
 
     <!-- Propiedades -->
     <property name="LOGS" value="./logs" />
@@ -29,8 +29,11 @@
         </rollingPolicy>
     </appender>
 
+    <!-- M-04: nivel de la aplicación configurable; INFO por defecto (nunca DEBUG en producción). -->
+    <springProperty scope="context" name="APP_LOG_LEVEL" source="APP_LOG_LEVEL" defaultValue="INFO" />
+
     <!-- Configuración de Loggers por N-Capas -->
-    <logger name="com.latin.dream.erp.presentation" level="DEBUG" additivity="false">
+    <logger name="com.latin.dream.erp.presentation" level="${APP_LOG_LEVEL}" additivity="false">
         <appender-ref ref="Console" />
         <appender-ref ref="RollingFile" />
     </logger>
@@ -52,6 +55,9 @@
 
     <logger name="org.springframework.web" level="INFO" />
     <logger name="org.hibernate" level="WARN" />
+    <!-- M-04: jamás registrar SQL ni los valores enlazados a los parámetros (pueden ser datos personales). -->
+    <logger name="org.hibernate.SQL" level="WARN" />
+    <logger name="org.hibernate.orm.jdbc.bind" level="WARN" />
 
     <!-- Root Logger -->
     <root level="INFO">

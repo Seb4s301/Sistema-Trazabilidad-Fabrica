@@ -49,16 +49,39 @@ public class SecurityConfig implements WebMvcConfigurer {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * M-02: CORS con credenciales solo para una lista EXPLÍCITA de orígenes exactos.
+     * Se usa setAllowedOrigins (coincidencia exacta), nunca patrones; un comodín o un
+     * origen mal formado en CORS_ALLOWED_ORIGINS aborta el arranque.
+     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(Arrays.asList(corsAllowedOrigins));
+        configuration.setAllowedOrigins(validarOrigenes(corsAllowedOrigins));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Requested-With"));
         configuration.setAllowCredentials(true);
+        configuration.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    /** Cada origen debe ser exactamente esquema://host[:puerto], sin comodines, rutas ni "null". */
+    static List<String> validarOrigenes(String[] origenes) {
+        List<String> limpios = Arrays.stream(origenes == null ? new String[0] : origenes)
+            .map(String::trim).filter(o -> !o.isEmpty()).map(o -> o.endsWith("/") ? o.substring(0, o.length() - 1) : o).toList();
+        if (limpios.isEmpty()) {
+            throw new IllegalStateException("CORS_ALLOWED_ORIGINS está vacío: define los orígenes exactos del frontend.");
+        }
+        for (String origen : limpios) {
+            if (origen.contains("*") || origen.equalsIgnoreCase("null")
+                || !origen.matches("(?i)https?://[a-z0-9.-]+(:\\d{1,5})?")) {
+                throw new IllegalStateException("Origen CORS no permitido: '" + origen + "'. Usa orígenes exactos como "
+                    + "https://erp.midominio.com (sin comodines ni rutas); con credenciales un comodín permite robar sesiones.");
+            }
+        }
+        return limpios;
     }
 
     @Bean
@@ -68,8 +91,10 @@ public class SecurityConfig implements WebMvcConfigurer {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(org.springframework.http.HttpMethod.POST, apiPrefix + "/auth/login", apiPrefix + "/auth/refresh").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, apiPrefix + "/auth/login", apiPrefix + "/auth/refresh", apiPrefix + "/auth/logout").permitAll()
                 .requestMatchers(apiPrefix + "/administracion/**").hasAnyAuthority("gerente", "supervisora")
+                // M-01: la guía de remisión (datos de cliente/destino) solo para gerencia y despacho
+                .requestMatchers(org.springframework.http.HttpMethod.GET, apiPrefix + "/despachos/*/guia-remision").hasAnyAuthority("gerente", "supervisora", "conductor")
                 .requestMatchers(org.springframework.http.HttpMethod.POST, apiPrefix + "/comisiones/**").hasAnyAuthority("gerente", "supervisora", "contabilidad", "caja_chica")
                 .requestMatchers(org.springframework.http.HttpMethod.POST, apiPrefix + "/despachos/**").hasAnyAuthority("gerente", "supervisora", "conductor")
                 .requestMatchers(org.springframework.http.HttpMethod.PUT, apiPrefix + "/despachos/**").hasAnyAuthority("gerente", "supervisora", "conductor")
