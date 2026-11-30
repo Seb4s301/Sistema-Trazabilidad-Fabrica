@@ -144,7 +144,7 @@ class RegresionesServiceTest {
         var o2 = Orden.builder().id("2").numero("OP-2").estado("pendiente_corte").prioridad("Normal").build();
         when(ordenes.findAll()).thenReturn(List.of(o1, o2));
         when(lotes.findAll()).thenReturn(List.of(Lote.builder().orden(o2).codigo("LT-2").build()));
-        var filas = new OrdenService(ordenes, modelos, lotes, numeros, mock(HistorialService.class)).listar(null, null);
+        var filas = new OrdenService(ordenes, modelos, lotes, numeros, mock(HistorialService.class), mock(CabeceraService.class)).listar(null, null);
         assertEquals("—", filas.get(0).getLote());
         assertEquals("LT-2", filas.get(1).getLote());
         verify(lotes, times(1)).findAll();

@@ -13,6 +13,7 @@
 
   <!-- Navegación -->
   <nav class="sidebar-nav">
+    @if (authService.puedeVer('resumen')) {
     <a routerLink="/resumen" routerLinkActive="active" class="nav-item">
       <span class="nav-icon">
         <svg class="nav-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -24,7 +25,9 @@
       </span>
       <span class="nav-text">Resumen</span>
     </a>
+    }
 
+    @if (authService.puedeVer('ordenes')) {
     <a routerLink="/ordenes" routerLinkActive="active" class="nav-item">
       <span class="nav-icon">
         <svg class="nav-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -36,7 +39,9 @@
       </span>
       <span class="nav-text">Órdenes</span>
     </a>
+    }
 
+    @if (authService.puedeVer('produccion')) {
     <a routerLink="/produccion" routerLinkActive="active" class="nav-item">
       <span class="nav-icon">
         <svg class="nav-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -47,6 +52,20 @@
       </span>
       <span class="nav-text">Producción</span>
     </a>
+    }
+
+    @if (authService.puedeVerCabeceras()) {
+      <a routerLink="/cabeceras" routerLinkActive="active" class="nav-item">
+        <span class="nav-icon">
+          <svg class="nav-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="12" rx="2"></rect>
+            <line x1="6" y1="15" x2="6" y2="21"></line>
+            <line x1="18" y1="15" x2="18" y2="21"></line>
+          </svg>
+        </span>
+        <span class="nav-text">Cabeceras</span>
+      </a>
+    }
 
     @if (authService.puedeVerComisiones()) {
       <a routerLink="/comisiones" routerLinkActive="active" class="nav-item">
@@ -60,6 +79,7 @@
       </a>
     }
 
+    @if (authService.puedeVer('despacho')) {
     <a routerLink="/despacho" routerLinkActive="active" class="nav-item">
       <span class="nav-icon">
         <svg class="nav-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -71,6 +91,7 @@
       </span>
       <span class="nav-text nav-text-multiline">Despacho y<br>Transporte</span>
     </a>
+    }
     @if (authService.puedeAdministrar()) {
       <a class="nav-item" routerLink="/administracion" routerLinkActive="active"><span class="nav-icon">⚙</span><span class="nav-text">Modelos y tarifas</span></a>
     }

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService, AuthRequest } from '../../core/auth.service';
@@ -7,6 +7,7 @@ import { AuthService, AuthRequest } from '../../core/auth.service';
     selector: 'app-login',
     templateUrl: './login.component.html',
     styleUrls: ['./login.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class LoginComponent {
@@ -47,7 +48,7 @@ export class LoginComponent {
     this.authService.login(request, !!this.form.value.recordar).subscribe({
       next: () => {
         this.loading = false;
-        this.router.navigate(['/resumen']);
+        this.router.navigateByUrl(this.authService.rutaInicial());
       },
       error: (err) => {
         this.loading = false;

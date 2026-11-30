@@ -29,11 +29,14 @@ public class OrdenService {
     private final LoteRepository loteRepository;
     private final NumeroOrdenService numeroOrdenService;
     private final HistorialService historial;
+    private final CabeceraService cabeceras;
 
     public OrdenService(OrdenRepository ordenRepository,
                         ModeloRepository modeloRepository,
                         LoteRepository loteRepository,
-                        NumeroOrdenService numeroOrdenService, HistorialService historial) {
+                        NumeroOrdenService numeroOrdenService, HistorialService historial,
+                        CabeceraService cabeceras) {
+        this.cabeceras = cabeceras;
         this.ordenRepository = ordenRepository;
         this.modeloRepository = modeloRepository;
         this.loteRepository = loteRepository;
@@ -45,10 +48,11 @@ public class OrdenService {
     public List<OrdenResponse> listar(String estado, String prioridad) {
         java.util.Map<String, Lote> codigos = loteRepository.findAll().stream()
             .collect(Collectors.toMap(l -> l.getOrden().getId(), l -> l, (a, b) -> a));
+        java.util.Map<String, java.util.Map<String,Object>> conCabecera = cabeceras.resumenPorOrden();
         return ordenRepository.findAll().stream()
             .filter(o -> estado == null || estado.isBlank() || o.getEstado().equalsIgnoreCase(estado))
             .filter(o -> prioridad == null || prioridad.isBlank() || prioridad.equalsIgnoreCase(o.getPrioridad()))
-            .map(o -> toResponse(o, codigos.get(o.getId())))
+            .map(o -> toResponse(o, codigos.get(o.getId()), conCabecera.get(o.getId())))
             .collect(Collectors.toList());
     }
 
@@ -75,6 +79,7 @@ public class OrdenService {
             .build();
 
         Orden guardada = ordenRepository.save(orden);
+        cabeceras.sincronizarConOrden(guardada, request.getCabecera());
         historial.registrar(guardada, null, usuario, "Borrador guardado");
         return toResponse(guardada);
     }
@@ -114,6 +119,7 @@ public class OrdenService {
             .retrasado(false)
             .build();
         loteRepository.save(lote);
+        cabeceras.confirmarConOrden(guardada);
         historial.registrar(guardada, "borrador", usuario, "Orden confirmada e ingresada a Corte");
 
         return toResponse(guardada);
@@ -144,12 +150,13 @@ public class OrdenService {
         exigirBorrador(o);
         o.setModelo(obtenerModelo(request.getModeloId())); o.setCantidad(request.getCantidad()); o.setPrioridad(request.getPrioridad());
         o.setFechaEntrega(request.getFechaEntrega()); o.setObservaciones(request.getObservaciones());
-        ordenRepository.save(o); historial.registrar(o,"borrador",usuario,"Borrador actualizado"); return toResponse(o);
+        ordenRepository.save(o); cabeceras.sincronizarConOrden(o, request.getCabecera());
+        historial.registrar(o,"borrador",usuario,"Borrador actualizado"); return toResponse(o);
     }
 
     public void eliminarBorrador(String id) {
         Orden o=ordenRepository.bloquearPorId(id).orElseThrow(() -> new BusinessException("ORDEN_NO_ENCONTRADA","La orden no existe"));
-        exigirBorrador(o); historial.borrarBorrador(id); ordenRepository.delete(o);
+        exigirBorrador(o); cabeceras.eliminarDeBorrador(id); historial.borrarBorrador(id); ordenRepository.delete(o);
     }
 
     private void exigirBorrador(Orden o) {
@@ -169,10 +176,10 @@ public class OrdenService {
 
     private OrdenResponse toResponse(Orden orden) {
         Lote lote = loteRepository.findByOrdenNumero(orden.getNumero()).stream().findFirst().orElse(null);
-        return toResponse(orden, lote);
+        return toResponse(orden, lote, cabeceras.resumenDeOrden(orden.getId()));
     }
 
-    private OrdenResponse toResponse(Orden orden, Lote lote) {
+    private OrdenResponse toResponse(Orden orden, Lote lote, java.util.Map<String,Object> cabecera) {
         OrdenResponse dto = new OrdenResponse();
         dto.setId(orden.getId());
         dto.setModeloId(orden.getModelo()==null?null:orden.getModelo().getId());
@@ -194,6 +201,7 @@ public class OrdenService {
 
         dto.setLote(lote==null?"—":lote.getCodigo());
         dto.setLoteId(lote==null?null:lote.getId());
+        dto.setCabecera(cabecera);
 
         return dto;
     }

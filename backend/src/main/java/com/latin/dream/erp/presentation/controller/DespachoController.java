@@ -28,6 +28,12 @@ public class DespachoController {
         String estado = payload.get("estado");
         return ResponseEntity.ok(despachoService.actualizarEstado(codigo, estado, usuario));
     }
+    /** Última ubicación del conductor. PUT /despachos/** ya está limitado a gerente, supervisora y conductor. */
+    @PutMapping("/{codigo}/ubicacion")
+    public ResponseEntity<?> ubicacion(@PathVariable String codigo,@jakarta.validation.Valid @RequestBody com.latin.dream.erp.application.dto.UbicacionRequest request,
+            @com.latin.dream.erp.crosscutting.annotation.UsuarioActual com.latin.dream.erp.domain.entity.Usuario usuario) {
+        return ResponseEntity.ok(despachoService.registrarUbicacion(codigo,request,usuario));
+    }
     @GetMapping("/lotes-disponibles")
     public ResponseEntity<?> disponibles() { return ResponseEntity.ok(despachoService.disponibles()); }
 

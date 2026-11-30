@@ -1,10 +1,11 @@
-import { Component, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { Despacho, DespachosService, DespachoRequest, LoteDisponible } from '../../core/services/despachos.service';
 type Seleccion = LoteDisponible & { seleccionado: boolean; completo: boolean; cantidad: number };
 @Component({
-    selector: 'app-programar-despacho', imports: [FormsModule], styleUrls: ['../../shared/modal.scss'], template: `
+    selector: 'app-programar-despacho', imports: [FormsModule], styleUrls: ['../../shared/modal.scss'], changeDetection: ChangeDetectionStrategy.Eager,
+ template: `
 <div class="modal-backdrop" role="dialog" aria-modal="true" (click)="cerrar()">
   <section class="modal-panel" style="max-width:850px" (click)="$event.stopPropagation()">
     <header class="modal-header"><h2 class="modal-title">{{ despacho ? 'Editar despacho' : 'Programar despacho' }}</h2><button class="modal-close" (click)="cerrar()">×</button></header>

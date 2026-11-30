@@ -5,10 +5,10 @@
   <div>
     <div class="eyebrow mb-1">COMISIONES / ÁREA</div>
     <h1 class="page-title">Gestión de Comisiones</h1>
-    <p class="page-subtitle">Comisiones independientes de Tapicería, Carpintería y Cabeceras por período. Liquida al completar la entrega y registra el pago con su referencia.</p>
+    <p class="page-subtitle">Tapicería y Carpintería se liquidan por orden al completar la entrega. Cabeceras se paga a cada trabajador por las cabeceras aprobadas en el mes.</p>
   </div>
-  <button type="button" class="btn btn-ld-gold" (click)="exportarReporte()" [disabled]="cargando || !!errorCarga || !filas.length">
-    <span class="btn-icon">↓</span> Exportar {{ nombreSeleccion }}
+  <button type="button" class="btn btn-ld-gold" (click)="exportarReporte()" [disabled]="cargando || !!errorCarga || (vistaCabeceras ? !trabajadores.length : !filas.length)">
+    <span class="btn-icon">↓</span> Exportar {{ vistaCabeceras ? 'Cabeceras' : nombreSeleccion }}
   </button>
 </div>
 
@@ -16,11 +16,67 @@
   @for (area of areas; track area) {
     <button type="button" role="tab" class="area-tab"
       [id]="'tab-' + area.id" aria-controls="panel-comisiones"
-      [class.active]="areaActiva === area.id" [attr.aria-selected]="areaActiva === area.id"
+      [class.active]="!vistaCabeceras && areaActiva === area.id" [attr.aria-selected]="!vistaCabeceras && areaActiva === area.id"
     [disabled]="accionEnCurso" (click)="seleccionarArea(area.id)">{{ area.nombre }}</button>
   }
+  <button type="button" role="tab" class="area-tab" id="tab-cabeceras" aria-controls="panel-comisiones"
+    [class.active]="vistaCabeceras" [attr.aria-selected]="vistaCabeceras" [disabled]="accionEnCurso" (click)="seleccionarCabeceras()">Cabeceras</button>
 </div>
-<section id="panel-comisiones" role="tabpanel" [attr.aria-labelledby]="'tab-' + areaActiva" [attr.aria-busy]="cargando">
+<section id="panel-comisiones" role="tabpanel" [attr.aria-labelledby]="vistaCabeceras ? 'tab-cabeceras' : 'tab-' + areaActiva" [attr.aria-busy]="cargando">
+@if (vistaCabeceras) {
+  <div class="d-flex flex-wrap gap-3 align-items-end mb-3"><label>Mes de aprobación<input type="month" class="form-control" [(ngModel)]="periodo" (change)="cargarComisiones()" [disabled]="accionEnCurso"></label><span>Cada cabecera entra al mes en que supervisión aprobó su foto.</span></div>
+  @if (mensaje) { <div class="alert alert-success" role="status">{{mensaje}}</div> }
+  @if (cargando) { <p role="status">Cargando comisiones de cabeceras…</p> }
+  <div class="kpi-grid row g-3 mb-4">
+    @for (k of kpis; track k) {
+      <div class="col-6 col-xl-3">
+        <div class="kpi-card">
+          <div class="kpi-label">{{ k.etiqueta }}</div>
+          <div class="kpi-value" [ngClass]="k.notaTipo === 'warning' ? 'valor-warning' : ''">{{ k.valor }}</div>
+          <div class="kpi-note" [ngClass]="k.notaTipo === 'warning' ? 'note-warning' : 'note-muted'">{{ k.nota }}</div>
+        </div>
+      </div>
+    }
+  </div>
+  <div class="card ld-card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h5 class="card-title mb-0">Pago por trabajador</h5><span class="muted-small">{{periodo}}</span>
+    </div>
+    @if (!cargando && !errorCarga && !trabajadores.length) {
+      <p class="empty-state" role="status">No hay cabeceras aprobadas en el período seleccionado.</p>
+    }
+    <div class="table-responsive">
+      <table class="table ld-table align-middle mb-0">
+        <thead><tr><th>Trabajador</th><th>Cabeceras</th><th>Unidades</th><th>Total</th><th>Pendiente</th><th>Acciones</th></tr></thead>
+        <tbody>
+          @for (t of trabajadores; track t.trabajadorId) {
+            <tr>
+              <td class="cell-strong">{{ t.trabajador }}</td>
+              <td>{{ t.cabeceras }}</td>
+              <td>{{ t.unidades }}</td>
+              <td class="cell-strong">{{ montoTexto(t.total) }}</td>
+              <td>@if (t.pendiente > 0) { <span class="pill pill-warning"><span class="pill-dot"></span>{{ montoTexto(t.pendiente) }}</span> } @else { <span class="pill pill-success"><span class="pill-dot"></span>Pagado</span> }</td>
+              <td class="text-nowrap">
+                <button class="btn btn-sm btn-outline-dark" (click)="detalleAbierto = detalleAbierto === t.trabajadorId ? null : t.trabajadorId" [attr.aria-expanded]="detalleAbierto === t.trabajadorId">Detalle</button>
+                @if (t.pendiente > 0) { <button class="btn btn-sm btn-outline-dark ms-1" [disabled]="accionEnCurso" (click)="abrirPagoTrabajador(t)">Registrar pago</button> }
+              </td>
+            </tr>
+            @if (detalleAbierto === t.trabajadorId) {
+              <tr><td colspan="6" class="bg-light">
+                <ul class="list-unstyled mb-0 small">
+                  @for (d of t.detalle; track d.id) {
+                    <li class="py-1">{{ d.orden }} · {{ d.modelo }} · {{ d.medida }} · {{ d.material }} · {{ d.unidades }} u × {{ montoTexto(d.montoUnitario || 0) }} = <strong>{{ montoTexto(d.monto || 0) }}</strong>
+                      · {{ d.estado === 'pagado' ? 'Pagado (' + d.referenciaPago + ')' : 'Pendiente' }}</li>
+                  }
+                </ul>
+              </td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+} @else {
   @if (subareas.length > 1) {
     <div class="subarea-selector mb-4" role="group" [attr.aria-label]="'Subáreas de ' + nombreArea">
       <span class="subarea-label">Subárea</span>
@@ -201,8 +257,20 @@
   </div>
 
 </div>
-
+}
 </section>
+
+@if (pagoTrabajador) {
+  <div class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center" style="z-index:1100;background:rgba(0,0,0,.5)" role="dialog" aria-modal="true">
+    <form class="card p-4 m-3" style="max-width:500px;width:100%" (ngSubmit)="registrarPagoTrabajador()">
+      <h2 class="h5">Registrar pago · {{ pagoTrabajador.trabajador }}</h2>
+      <p>Cabeceras pendientes de {{ periodo }}: {{ montoTexto(pagoTrabajador.pendiente) }}. Este registro documenta un pago ya realizado.</p>
+      <label>Referencia de operación / comprobante<input class="form-control" name="referenciaTrabajador" [(ngModel)]="referencia" required maxlength="200"></label>
+      @if (errorCarga) { <p class="text-danger" role="alert">{{errorCarga}}</p> }
+      <div class="d-flex gap-2 mt-3"><button class="btn btn-ld-gold" [disabled]="accionEnCurso || !referencia.trim()">Registrar pago</button><button type="button" class="btn btn-outline-dark" [disabled]="accionEnCurso" (click)="pagoTrabajador=null">Cancelar</button></div>
+    </form>
+  </div>
+}
 
 @if (pago) {
   <div class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center" style="z-index:1100;background:rgba(0,0,0,.5)" role="dialog" aria-modal="true">

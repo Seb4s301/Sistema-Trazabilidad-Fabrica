@@ -28,7 +28,11 @@ export interface Despacho {
   horaSalida?: string;
   horaEntregaEstimada?: string;
   guiaRemisionNombre?: string;
+  ubicacion?: UbicacionDespacho | null;
 }
+
+/** Última ubicación compartida por el conductor (no es tiempo real). */
+export interface UbicacionDespacho { lat: number; lng: number; precision?: number | null; registradaEn: string; registradaPor?: string | null; }
 
 export interface HistorialItem {
   despacho: string;
@@ -64,6 +68,9 @@ export class DespachosService {
   disponibles(): Observable<LoteDisponible[]> { return this.http.get<LoteDisponible[]>(`${ENDPOINTS.despachos}/lotes-disponibles`); }
   guiaRemision(codigo: string): Observable<Blob> { return this.http.get(`${ENDPOINTS.despachos}/${encodeURIComponent(codigo)}/guia-remision`, { responseType: 'blob' }); }
   crear(datos: DespachoRequest): Observable<Despacho> { return this.http.post<Despacho>(ENDPOINTS.despachos, datos); }
+  compartirUbicacion(codigo: string, punto: { lat: number; lng: number; precision: number | null }): Observable<UbicacionDespacho> {
+    return this.http.put<UbicacionDespacho>(`${ENDPOINTS.despachos}/${encodeURIComponent(codigo)}/ubicacion`, punto);
+  }
   editar(codigo: string, datos: DespachoRequest): Observable<Despacho> { return this.http.put<Despacho>(`${ENDPOINTS.despachos}/${codigo}`, datos); }
 
   actualizarEstadoDespacho(codigo: string, estado: string): Observable<Despacho> {

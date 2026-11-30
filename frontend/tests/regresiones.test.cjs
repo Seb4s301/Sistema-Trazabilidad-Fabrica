@@ -15,6 +15,7 @@ class HttpHeaders {
 function load(file, service = {}, globals = {}) {
   const exports = {};
   const core = {
+    ChangeDetectionStrategy: { Eager: 0, OnPush: 1 },
     Component: () => () => {}, Injectable: () => () => {}, Input: () => () => {}, Output: () => () => {},
     EventEmitter: class { emit() {} }, inject: () => service
   };
@@ -226,7 +227,9 @@ test('los estados terminales de despacho no ofrecen reapertura', () => {
 test('comisiones cambia de área y descarta respuestas de la selección anterior', () => {
   const solicitudes = [];
   const { ComisionesComponent } = load('features/comisiones/comisiones.component.ts', {
-    getComisiones: (periodo, area, subarea) => ({ subscribe: callbacks => solicitudes.push({ area, subarea, callbacks }) })
+    getComisiones: (periodo, area, subarea) => ({ subscribe: callbacks => solicitudes.push({ area, subarea, callbacks }) }),
+    // Cabeceras se consulta por trabajador, en su propio endpoint.
+    comisiones: periodo => ({ subscribe: callbacks => solicitudes.push({ area: 'cabeceras', periodo, callbacks }) })
   }, {});
   // El cargador sustituye imports locales; se asigna el catálogo para esta prueba.
   const c = new ComisionesComponent();
@@ -250,13 +253,80 @@ test('comisiones cambia de área y descarta respuestas de la selección anterior
   solicitudes[2].callbacks.next(datos(30));
   assert.equal(c.totalMonto, 30);
   c.accionEnCurso = true;
-  c.seleccionarArea('cabeceras');
-  assert.equal(c.areaActiva, 'carpinteria');
+  c.seleccionarCabeceras();
+  assert.equal(c.vistaCabeceras, false);
   c.accionEnCurso = false;
   c.seleccionarArea('tapiceria');
   assert.equal(c.subareas.length, 3);
   assert.equal(c.subareaActiva, 'tapiceria-1');
-  c.seleccionarArea('cabeceras');
-  assert.equal(c.subareas.length, 1);
-  assert.equal(c.subareaActiva, 'cabeceras');
+  // Cabeceras ya no es un área por orden: la pestaña muestra el pago por trabajador.
+  assert.equal(c.areas.some(a => a.id === 'cabeceras'), false);
+  c.seleccionarCabeceras();
+  assert.equal(c.vistaCabeceras, true);
+  const cab = solicitudes[solicitudes.length - 1];
+  assert.equal(cab.area, 'cabeceras');
+  assert.equal(cab.periodo, c.periodo);
+  cab.callbacks.next({ kpis: [], filas: [{ trabajadorId: 'w1', trabajador: 'Ana', total: 72, pendiente: 72, detalle: [] }] });
+  assert.equal(c.trabajadores[0].trabajador, 'Ana');
+  c.seleccionarArea('tapiceria');
+  assert.equal(c.vistaCabeceras, false);
+  assert.equal(c.trabajadores.length, 0);
+});
+
+test('cabeceras solo deja aprobar o rechazar con foto y exige motivo al rechazar', () => {
+  const llamadas = [];
+  const servicio = {
+    tablero: () => ({ subscribe: cb => cb.next({ conteo: {}, trabajadores: [{ id: 'w1', nombre: 'Ana' }], trabajos: [
+      { id: 't1', orden: 'OP-1', modelo: 'Capitoné', medida: 'Queen', material: 'Cuerina', estado: 'en_revision', trabajadorId: 'w1', trabajador: 'Ana', fotos: [] },
+      { id: 't2', orden: 'OP-2', modelo: 'Lisa', medida: 'King', material: 'Tela', estado: 'por_asignar', fotos: [] }
+    ] }) }),
+    verificar: (id, resultado, nota) => { llamadas.push({ id, resultado, nota }); return { subscribe: cb => cb.next({}) }; },
+    asignar: (id, trabajadorId) => { llamadas.push({ id, trabajadorId }); return { subscribe: cb => cb.next({}) }; },
+    puedeAsignarCabeceras: () => true, puedeVerificarCabeceras: () => true
+  };
+  const { CabecerasComponent } = load('features/cabeceras/cabeceras.component.ts', servicio);
+  const c = new CabecerasComponent();
+  c.ngOnInit();
+  assert.equal(c.estadoActivo, 'por_asignar');
+  assert.deepEqual(c.trabajos.map(t => t.id), ['t2']);
+  c.asignar(c.trabajos[0]);
+  assert.equal(llamadas.length, 0, 'sin trabajador elegido no se asigna');
+  c.seleccion['t2'] = 'w1';
+  c.asignar(c.trabajos[0]);
+  assert.deepEqual(llamadas.pop(), { id: 't2', trabajadorId: 'w1' });
+  c.estadoActivo = 'en_revision';
+  c.revision = c.trabajos[0];
+  c.nota = '  ';
+  c.verificar('rechazado');
+  assert.equal(llamadas.length, 0);
+  assert.match(c.error, /qué está mal/);
+  c.nota = 'Medida incorrecta';
+  c.verificar('rechazado');
+  assert.deepEqual(llamadas.pop(), { id: 't1', resultado: 'rechazado', nota: 'Medida incorrecta' });
+  assert.equal(c.revision, null);
+});
+
+test('compartir ubicación envía la posición del conductor y explica un permiso denegado', () => {
+  const enviados = [];
+  let respuestaGps;
+  const navigator = { geolocation: { getCurrentPosition: (ok, error, opciones) => { respuestaGps = { ok, error, opciones }; } } };
+  const servicio = {
+    compartirUbicacion: (codigo, punto) => { enviados.push({ codigo, punto }); return { subscribe: cb => cb.next({ ...punto, registradaEn: '2026-11-29T10:00:00' }) }; }
+  };
+  const { DespachoComponent } = load('features/despacho/despacho.component.ts', servicio, { navigator });
+  const c = new DespachoComponent();
+  const d = { codigo: 'DS-1', estado: 'transito' };
+  c.compartirUbicacion(d);
+  assert.equal(c.compartiendo, 'DS-1');
+  assert.equal(respuestaGps.opciones.enableHighAccuracy, true);
+  c.compartirUbicacion(d);
+  respuestaGps.ok({ coords: { latitude: -12.0464, longitude: -77.0428, accuracy: 24.6 } });
+  assert.equal(enviados.length, 1, 'un segundo clic mientras se obtiene no duplica el envío');
+  assert.equal(JSON.stringify(enviados[0]), JSON.stringify({ codigo: 'DS-1', punto: { lat: -12.0464, lng: -77.0428, precision: 25 } }));
+  assert.equal(d.ubicacion.lat, -12.0464);
+  assert.equal(c.compartiendo, null);
+  c.compartirUbicacion(d);
+  respuestaGps.error({ code: 1 });
+  assert.match(c.errorUbicacion, /Permite el acceso/);
+  assert.equal(enviados.length, 1);
 });

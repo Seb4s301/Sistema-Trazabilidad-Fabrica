@@ -22,11 +22,29 @@ public class ComisionesController {
 
     private final ComisionesService comisionesService;
     private final ReporteExcelService reporteExcelService;
+    private final com.latin.dream.erp.application.service.CabeceraService cabeceraService;
 
     public ComisionesController(ComisionesService comisionesService,
-                                ReporteExcelService reporteExcelService) {
+                                ReporteExcelService reporteExcelService,
+                                com.latin.dream.erp.application.service.CabeceraService cabeceraService) {
         this.comisionesService = comisionesService;
         this.reporteExcelService = reporteExcelService;
+        this.cabeceraService = cabeceraService;
+    }
+
+    /** Cabeceras: se paga por trabajador según los trabajos aprobados en el período. */
+    @GetMapping("/cabeceras")
+    public ResponseEntity<Map<String, Object>> getComisionesCabeceras(@RequestParam(required=false) String periodo) {
+        return ResponseEntity.ok(cabeceraService.comisiones(ComisionesService.periodo(periodo)));
+    }
+
+    @GetMapping("/cabeceras/reporte/excel")
+    public ResponseEntity<byte[]> exportarCabecerasExcel(@RequestParam(required=false) String periodo) {
+        byte[] excelBytes = reporteExcelService.exportarComisionesCabeceras(ComisionesService.periodo(periodo));
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Reporte_Cabeceras_LatinDream.xlsx\"")
+            .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+            .body(excelBytes);
     }
 
     @GetMapping

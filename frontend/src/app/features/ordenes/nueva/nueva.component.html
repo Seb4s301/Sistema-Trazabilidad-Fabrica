@@ -76,6 +76,45 @@
               <div class="field-error">La cantidad mínima es 1.</div>
             }
           </div>
+          <!-- Cabecera opcional -->
+          <div class="mt-4 pt-3 border-top">
+            <label class="form-check d-flex align-items-center gap-2">
+              <input type="checkbox" class="form-check-input mt-0" [(ngModel)]="llevaCabecera">
+              <span class="field-label mb-0">El pedido incluye cabecera</span>
+            </label>
+            @if (llevaCabecera) {
+              <div class="row g-3 mt-1">
+                <div class="col-12 col-md-4">
+                  <label class="field-label" for="cab-modelo">Modelo de cabecera <span class="req">*</span></label>
+                  <input id="cab-modelo" class="form-control" list="cab-modelos" maxlength="100" [(ngModel)]="cabeceraModelo" placeholder="Ej. Capitoné">
+                  <datalist id="cab-modelos">
+                    @for (m of modelosCabecera; track m) { <option [value]="m"></option> }
+                  </datalist>
+                </div>
+                <div class="col-12 col-md-4">
+                  <label class="field-label" for="cab-medida">Medida</label>
+                  <select id="cab-medida" class="form-select" [(ngModel)]="cabeceraMedida">
+                    <option value="">Igual al colchón{{ modeloSeleccionado ? ' (' + modeloSeleccionado.categoria + ')' : '' }}</option>
+                    @for (m of medidas; track m) { <option [value]="m">{{ m }}</option> }
+                  </select>
+                </div>
+                <div class="col-12 col-md-4">
+                  <label class="field-label" for="cab-material">Material <span class="req">*</span></label>
+                  <input id="cab-material" class="form-control" list="cab-materiales" maxlength="100" [(ngModel)]="cabeceraMaterial" placeholder="Ej. Cuerina">
+                  <datalist id="cab-materiales">
+                    @for (m of materialesCabecera; track m) { <option [value]="m"></option> }
+                  </datalist>
+                </div>
+              </div>
+              @if (!cabeceraCompleta) {
+                <div class="field-error">Indica el modelo y el material de la cabecera.</div>
+              } @else if (!tieneTarifaCabecera) {
+                <div class="field-help">Este modelo o material aún no tiene tarifa; gerencia deberá registrarla antes de aprobar la cabecera.</div>
+              } @else {
+                <div class="field-help">La encargada de área asignará la cabecera a un trabajador cuando se confirme la orden.</div>
+              }
+            }
+          </div>
         </div>
       }
 
@@ -152,6 +191,10 @@
             <div class="confirm-item">
               <span class="lbl">Cantidad</span>
               <span class="val">{{ cantidad || 0 }} colchones</span>
+            </div>
+            <div class="confirm-item">
+              <span class="lbl">Cabecera</span>
+              <span class="val">{{ llevaCabecera ? cabeceraModelo + ' · ' + medidaCabecera + ' · ' + cabeceraMaterial : 'No incluye' }}</span>
             </div>
             <div class="confirm-item">
               <span class="lbl">Prioridad</span>
@@ -231,6 +274,10 @@
         <div class="summary-row">
           <span class="lbl">Cantidad</span>
           <span class="val">{{ cantidad || 0 }} colchones</span>
+        </div>
+        <div class="summary-row">
+          <span class="lbl">Cabecera</span>
+          <span class="val">{{ llevaCabecera ? (cabeceraModelo || '—') + ' · ' + (medidaCabecera || '—') : 'No' }}</span>
         </div>
         <div class="summary-row">
           <span class="lbl">Prioridad</span>

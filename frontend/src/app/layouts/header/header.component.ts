@@ -1,18 +1,21 @@
 import { DashboardService } from '../../core/services/dashboard.service';
 import { Router } from '@angular/router';
-import { Component, Input } from '@angular/core';
+import { AuthService } from '../../core/auth.service';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
     selector: 'app-header',
     templateUrl: './header.component.html',
     styleUrls: ['./header.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class HeaderComponent {
   busquedaAbierta = false;
   busqueda = ''; alertasAbiertas = false; cargandoAlertas = false; errorAlertas = '';
   alertas: { texto: string; ruta: string }[] = [];
-  constructor(private router: Router, private dashboard: DashboardService) {}
+  // Búsqueda (órdenes) y alertas (resumen) solo para los roles que ven esas secciones.
+  constructor(private router: Router, private dashboard: DashboardService, public authService: AuthService) {}
   buscar(): void { if (this.busqueda.trim()) { this.router.navigate(['/ordenes'], { queryParams: { q: this.busqueda.trim() } }); this.busqueda = ''; this.busquedaAbierta = false; } }
   abrirAlertas(): void {
     this.alertasAbiertas = !this.alertasAbiertas; if (!this.alertasAbiertas) return;

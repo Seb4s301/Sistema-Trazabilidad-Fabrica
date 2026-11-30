@@ -31,6 +31,9 @@ public class OrdenResponse {
     private String lote;            // ej. "LT-2610-0420"
     private String registradoPor;
     private String turno;
+    private java.util.Map<String,Object> cabecera; // null si el pedido no lleva cabecera
+    public java.util.Map<String,Object> getCabecera() { return cabecera; }
+    public void setCabecera(java.util.Map<String,Object> valor) { cabecera=valor; }
 
     // Getters y setters
     public String getId() { return id; }

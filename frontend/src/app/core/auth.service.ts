@@ -143,6 +143,30 @@ export class AuthService {
     } catch { return undefined; }
   }
 
+  /**
+   * Qué secciones ve cada rol (misma matriz que SecurityConfig en el backend).
+   * El orden define la página de inicio: la primera sección permitida.
+   */
+  static readonly ACCESO: Record<string, string[]> = {
+    resumen: ['gerente', 'supervisora'],
+    ordenes: ['gerente', 'supervisora', 'vendedora', 'encargado_area', 'contabilidad', 'caja_chica'],
+    produccion: ['gerente', 'supervisora', 'encargado_area', 'vendedora', 'contabilidad', 'caja_chica'],
+    cabeceras: ['gerente', 'supervisora', 'encargado_area', 'contabilidad', 'caja_chica'],
+    comisiones: ['gerente', 'supervisora', 'contabilidad', 'caja_chica'],
+    despacho: ['gerente', 'supervisora', 'conductor', 'vendedora', 'contabilidad', 'caja_chica'],
+    administracion: ['gerente', 'supervisora']
+  };
+
+  puedeVer(seccion: string): boolean {
+    return (AuthService.ACCESO[seccion] ?? []).includes(this.getUsuario()?.rol ?? '');
+  }
+
+  /** Primera sección que el rol puede ver (p. ej. el conductor entra directo a Despacho). */
+  rutaInicial(): string {
+    const seccion = Object.keys(AuthService.ACCESO).find(s => this.puedeVer(s));
+    return seccion ? '/' + seccion : '/login';
+  }
+
   puedeCrearOrden(): boolean {
     return ['gerente', 'supervisora', 'vendedora'].includes(this.getUsuario()?.rol ?? '');
   }
@@ -150,6 +174,13 @@ export class AuthService {
   puedeRegistrarAvance(): boolean {
     return ['gerente', 'supervisora', 'encargado_area'].includes(this.getUsuario()?.rol ?? '');
   }
+
+  /** Tablero de cabeceras: quien asigna, quien verifica y quien paga (mismo criterio que el backend). */
+  puedeVerCabeceras(): boolean {
+    return ['gerente', 'supervisora', 'encargado_area', 'contabilidad', 'caja_chica'].includes(this.getUsuario()?.rol ?? '');
+  }
+  puedeAsignarCabeceras(): boolean { return ['gerente', 'supervisora', 'encargado_area'].includes(this.getUsuario()?.rol ?? ''); }
+  puedeVerificarCabeceras(): boolean { return ['gerente', 'supervisora'].includes(this.getUsuario()?.rol ?? ''); }
 
   puedeAdministrar(): boolean { return ['gerente', 'supervisora'].includes(this.getUsuario()?.rol ?? ''); }
 

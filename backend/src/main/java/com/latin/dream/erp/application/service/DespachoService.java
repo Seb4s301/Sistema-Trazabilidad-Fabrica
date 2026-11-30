@@ -127,6 +127,24 @@ public class DespachoService {
         return dto(d,partes);
     }
 
+    /** Guarda la última posición del conductor; solo mientras el despacho está en tránsito. */
+    public Map<String,Object> registrarUbicacion(String codigo,com.latin.dream.erp.application.dto.UbicacionRequest r,Usuario usuario) {
+        Despacho d=buscar(codigo);
+        if (!"transito".equals(estado(d))) throw error("UBICACION_SOLO_EN_TRANSITO","Solo se comparte la ubicación de un despacho en tránsito");
+        d.setUbicacionLat(r.lat().setScale(6,java.math.RoundingMode.HALF_UP)); d.setUbicacionLng(r.lng().setScale(6,java.math.RoundingMode.HALF_UP));
+        d.setUbicacionPrecision(r.precision()); d.setUbicacionEn(LocalDateTime.now()); d.setUbicacionPor(usuario);
+        despachos.save(d);
+        return ubicacion(d);
+    }
+
+    private Map<String,Object> ubicacion(Despacho d) {
+        if (d.getUbicacionLat()==null || d.getUbicacionLng()==null) return null;
+        Map<String,Object> u=new LinkedHashMap<>();
+        u.put("lat",d.getUbicacionLat()); u.put("lng",d.getUbicacionLng()); u.put("precision",d.getUbicacionPrecision());
+        u.put("registradaEn",d.getUbicacionEn()); u.put("registradaPor",d.getUbicacionPor()==null?null:d.getUbicacionPor().getNombre());
+        return u;
+    }
+
     private Despacho buscar(String codigo) { return despachos.findByCodigo(codigo).orElseThrow(() -> error("DESPACHO_NO_ENCONTRADO","El despacho no existe")); }
 
     @Transactional(readOnly=true)
@@ -202,6 +220,7 @@ public class DespachoService {
         m.put("horaSalida",d.getHoraSalida()); m.put("horaEntregaEstimada",d.getHoraEntregaEstimada()); m.put("guiaRemisionNombre",d.getGuiaRemisionNombre());
         m.put("salida",Fechas.corta(d.getFechaSalida())+(d.getHoraSalida()==null?"":" · "+d.getHoraSalida()));
         m.put("entregaEstimada",Fechas.corta(d.getFechaEntregaEstimada())+(d.getHoraEntregaEstimada()==null?"":" · "+d.getHoraEntregaEstimada())); m.put("entregadoEn",d.getEntregadoEn());
+        m.put("ubicacion",ubicacion(d));
         m.put("lote",partes.isEmpty()?"Sin asociación registrada":partes.stream().map(a -> a.getLote().getCodigo()+" ("+a.getCantidad()+")").collect(Collectors.joining(", ")));
         m.put("lotes",partes.stream().map(a -> Map.<String,Object>of("loteId",a.getLote().getId(),"codigo",a.getLote().getCodigo(),
             "modelo",a.getLote().getOrden().getModelo().getNombre(),"cantidad",a.getCantidad(),"unidades",a.getLote().getUnidades())).toList());

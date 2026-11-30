@@ -1,4 +1,4 @@
-import { Component, OnChanges, inject, Output, EventEmitter, Input } from '@angular/core';
+import { Component, OnChanges, inject, Output, EventEmitter, Input, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { ProduccionService, Lote, AvanceLote } from '../../core/services/produccion.service';
@@ -62,6 +62,7 @@ import { ProduccionService, Lote, AvanceLote } from '../../core/services/producc
       </div>
     }
     `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../../shared/modal.scss']
 })
 export class AvanceLoteModalComponent implements OnChanges {

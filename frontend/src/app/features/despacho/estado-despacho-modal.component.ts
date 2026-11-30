@@ -1,4 +1,4 @@
-import { Component, OnChanges, inject, Output, EventEmitter, Input } from '@angular/core';
+import { Component, OnChanges, inject, Output, EventEmitter, Input, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { DespachosService, Despacho } from '../../core/services/despachos.service';
@@ -25,7 +25,7 @@ import { DespachosService, Despacho } from '../../core/services/despachos.servic
             </div>
             <div class="form-group">
               <label class="form-label">Estado actual</label>
-              <span class="form-value">{{ estadoLabel(despacho?.estado) }}</span>
+              <span class="form-value">{{ estadoLabel($safeNavigationMigration(despacho?.estado)) }}</span>
             </div>
             <div class="form-group">
               <label class="form-label">Nuevo estado <span class="req">*</span></label>
@@ -44,6 +44,7 @@ import { DespachosService, Despacho } from '../../core/services/despachos.servic
       </div>
     }
     `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../../shared/modal.scss']
 })
 export class EstadoDespachoModalComponent implements OnChanges {

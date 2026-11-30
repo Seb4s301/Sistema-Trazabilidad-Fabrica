@@ -1,0 +1,142 @@
+<div class="page-header mb-4">
+  <div class="eyebrow mb-1">PRODUCCIÓN / CABECERAS</div>
+  <h1 class="page-title">Cabeceras</h1>
+  <p class="page-subtitle">Asigna cada cabecera a un trabajador, sube la foto que envió al grupo y verifica medida y material. Las aprobadas pasan a comisiones para pagarle al trabajador.</p>
+</div>
+
+@if (error && !revision) {
+  <div class="alert alert-danger" role="alert">{{ error }}</div>
+}
+@if (mensaje) {
+  <div class="alert alert-success" role="status">{{ mensaje }}</div>
+}
+
+<div class="estado-tabs mb-3" role="tablist" aria-label="Estado de las cabeceras">
+  @for (e of estados; track e.id) {
+    <button type="button" role="tab" class="estado-tab" [class.active]="estadoActivo === e.id"
+      [attr.aria-selected]="estadoActivo === e.id" (click)="estadoActivo = e.id">
+      {{ e.nombre }} <span class="conteo">{{ datos?.conteo?.[e.id] ?? 0 }}</span>
+    </button>
+  }
+</div>
+
+<input type="search" class="form-control mb-3 buscador" placeholder="Buscar por orden, modelo, material o trabajador" [(ngModel)]="busqueda" aria-label="Buscar cabeceras">
+
+@if (cargando && !datos) {
+  <p role="status">Cargando cabeceras…</p>
+}
+@if (datos && !trabajos.length) {
+  <p class="empty-state" role="status">No hay cabeceras en este estado.</p>
+}
+@if (datos && !datos.trabajadores.length && puedeAsignar) {
+  <div class="alert alert-warning">No hay trabajadores activos. Gerencia puede registrarlos en Administración.</div>
+}
+
+<div class="cab-grid">
+  @for (t of trabajos; track t.id) {
+    <article class="cab-card">
+      <header class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="cab-orden">{{ t.orden }}</div>
+          <div class="cab-modelo">{{ t.modelo }}</div>
+        </div>
+        @if (t.prioridad === 'Alta') { <span class="pill pill-warning">Alta</span> }
+      </header>
+      <dl class="cab-datos">
+        <div><dt>Medida</dt><dd>{{ t.medida }}</dd></div>
+        <div><dt>Material</dt><dd>{{ t.material }}</dd></div>
+        <div><dt>Unidades</dt><dd>{{ t.unidades }}</dd></div>
+        <div><dt>Entrega</dt><dd>{{ t.fechaEntrega ? (t.fechaEntrega | date:'dd/MM') : '—' }}</dd></div>
+      </dl>
+      @if (t.trabajador) {
+        <p class="cab-trabajador">Trabajador: <strong>{{ t.trabajador }}</strong></p>
+      }
+      @if (t.motivoRechazo && t.estado === 'asignado') {
+        <p class="cab-rechazo" role="note">Rechazada: {{ t.motivoRechazo }}</p>
+      }
+
+      <!-- Asignar / reasignar (solo antes de enviar foto) -->
+      @if (puedeAsignar && (t.estado === 'por_asignar' || t.estado === 'asignado')) {
+        <div class="d-flex gap-2 mt-2">
+          <select class="form-select form-select-sm" [(ngModel)]="seleccion[t.id]" [attr.aria-label]="'Trabajador para ' + t.orden" [disabled]="accion">
+            <option value="">Elige trabajador</option>
+            @for (w of datos?.trabajadores; track w.id) { <option [value]="w.id">{{ w.nombre }}</option> }
+          </select>
+          <button type="button" class="btn btn-sm btn-outline-dark text-nowrap" (click)="asignar(t)"
+            [disabled]="accion || !seleccion[t.id] || seleccion[t.id] === t.trabajadorId">{{ t.trabajadorId ? 'Reasignar' : 'Asignar' }}</button>
+        </div>
+      }
+
+      <!-- Foto del trabajo terminado -->
+      @if (puedeAsignar && t.estado === 'asignado') {
+        <label class="btn btn-sm btn-ld-gold w-100 mt-2" [class.disabled]="accion">
+          Subir foto del trabajo terminado
+          <input type="file" accept="image/jpeg,image/png" capture="environment" hidden (change)="subirFoto(t, $event)" [disabled]="accion">
+        </label>
+      }
+
+      @if (t.estado === 'en_revision') {
+        @if (puedeVerificar) {
+          <button type="button" class="btn btn-sm btn-ld-gold w-100 mt-2" (click)="abrirRevision(t)">Verificar foto</button>
+        } @else {
+          <p class="cab-nota mt-2">Esperando verificación de supervisión.</p>
+        }
+      }
+
+      @if (t.estado === 'aprobado' || t.estado === 'pagado') {
+        <p class="cab-monto mt-2">{{ monto(t.monto) }} <small>({{ monto(t.montoUnitario) }} × {{ t.unidades }})</small>
+          @if (t.estado === 'pagado') { <span class="pill pill-success ms-1">Pagada</span> }
+        </p>
+        <p class="cab-nota">Aprobada por {{ t.verificadoPor }} · {{ t.verificadoEn | date:'dd/MM/yyyy' }}</p>
+      }
+
+      @if (t.fotos.length && t.estado !== 'en_revision') {
+        <button type="button" class="btn btn-link btn-sm p-0 mt-1" (click)="abrirRevision(t)">Ver fotos ({{ t.fotos.length }})</button>
+      }
+    </article>
+  }
+</div>
+
+@if (revision) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-revision" (click)="cerrarRevision()">
+    <section class="modal-panel modal-foto" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <h2 class="modal-title" id="titulo-revision">{{ revision.estado === 'en_revision' ? 'Verificar cabecera' : 'Fotos de la cabecera' }} · {{ revision.orden }}</h2>
+        <button class="modal-close" (click)="cerrarRevision()" aria-label="Cerrar">×</button>
+      </header>
+      <div class="modal-body">
+        <div class="esperado">
+          <div><span>Modelo</span><strong>{{ revision.modelo }}</strong></div>
+          <div><span>Medida</span><strong>{{ revision.medida }}</strong></div>
+          <div><span>Material</span><strong>{{ revision.material }}</strong></div>
+          <div><span>Trabajador</span><strong>{{ revision.trabajador }}</strong></div>
+        </div>
+        <div class="foto-marco">
+          @if (cargandoFoto) { <p role="status">Cargando foto…</p> }
+          @if (fotoUrl) { <img [src]="fotoUrl" [alt]="'Foto de la cabecera de ' + revision.orden"> }
+        </div>
+        @if (revision.fotos.length > 1) {
+          <ul class="lista-fotos">
+            @for (f of revision.fotos; track f.id) {
+              <li [class.actual]="f.id === fotoActual">
+                <button type="button" class="btn btn-link btn-sm p-0" (click)="verFoto(f.id)">{{ f.subidoEn | date:'dd/MM HH:mm' }}</button>
+                · {{ etiquetaResultado(f.resultado) }}@if (f.nota) { — {{ f.nota }} }
+              </li>
+            }
+          </ul>
+        }
+        @if (revision.estado === 'en_revision' && puedeVerificar) {
+          <label class="form-label mt-3" for="nota-revision">Observación (obligatoria si rechazas)</label>
+          <textarea id="nota-revision" class="form-control" rows="2" maxlength="500" [(ngModel)]="nota" placeholder="Ej. la medida no corresponde a Queen"></textarea>
+        }
+        @if (error) { <p class="text-danger mt-2" role="alert">{{ error }}</p> }
+      </div>
+      @if (revision.estado === 'en_revision' && puedeVerificar) {
+        <footer class="modal-footer">
+          <button type="button" class="btn btn-outline-danger" [disabled]="accion" (click)="verificar('rechazado')">Rechazar</button>
+          <button type="button" class="btn btn-ld-gold" [disabled]="accion || !fotoUrl" (click)="verificar('aprobado')">Aprobar medida y material</button>
+        </footer>
+      }
+    </section>
+  </div>
+}

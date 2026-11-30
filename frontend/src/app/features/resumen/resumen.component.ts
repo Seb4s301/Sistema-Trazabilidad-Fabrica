@@ -1,4 +1,4 @@
-import { Component, OnInit, AfterViewInit, ElementRef, ViewChild, inject } from '@angular/core';
+import { Component, OnInit, AfterViewInit, ElementRef, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Chart, registerables } from 'chart.js';
 import { DashboardService, Kpi, RitmoProduccion, DonutItem, OrdenSeguimiento } from '../../core/services/dashboard.service';
 
@@ -8,6 +8,7 @@ Chart.register(...registerables);
     selector: 'app-resumen',
     templateUrl: './resumen.component.html',
     styleUrls: ['./resumen.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class ResumenComponent implements OnInit, AfterViewInit {

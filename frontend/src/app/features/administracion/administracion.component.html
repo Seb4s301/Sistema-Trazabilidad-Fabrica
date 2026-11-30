@@ -50,3 +50,32 @@
 <tr><td>{{t.modelo}} · {{nombreSubarea(t.subarea)}}</td><td>{{t.precioBase|number:'1.2-2'}} / {{t.porcentaje}}%</td><td>{{t.vigenteDesde}} → {{t.vigenteHasta||'Abierta'}}</td><td><button class="btn btn-sm btn-outline-dark" (click)="editarTarifa(t)">Editar</button></td></tr>
 }</tbody></table></div>
 </div></section></div>
+
+<h2 class="page-title h4 mt-5">Cabeceras</h2>
+<p>Los trabajadores no inician sesión: la encargada los elige al asignar. El monto por unidad depende del modelo de cabecera, la medida y el material; al aprobar una cabecera se fija el monto vigente ese día.</p>
+<div class="row g-4"><section class="col-xl-5"><div class="card p-3">
+  <h3 class="h5">{{trabajador.id?'Editar trabajador':'Nuevo trabajador'}}</h3>
+  <form #trabajadorForm="ngForm" (ngSubmit)="guardarTrabajador()" class="row g-2">
+    <label class="col-12">Nombre<input class="form-control" name="nombreTrabajador" [(ngModel)]="trabajador.nombre" required maxlength="100"></label>
+    <label class="col-12"><input name="activoTrabajador" type="checkbox" [(ngModel)]="trabajador.activo"> Activo (disponible para asignar)</label>
+    <div class="d-flex gap-2"><button class="btn btn-ld-gold" [disabled]="guardando||!trabajadorForm.valid">Guardar trabajador</button><button type="button" class="btn btn-outline-dark" (click)="trabajador=nuevoTrabajador()">Limpiar</button></div>
+  </form>
+  <div class="table-responsive mt-3"><table class="table"><thead><tr><th>Trabajador</th><th>Activo</th><th></th></tr></thead><tbody>@for (t of trabajadores; track t.id) {
+  <tr><td>{{t.nombre}}</td><td>{{t.activo?'Sí':'No'}}</td><td><button class="btn btn-sm btn-outline-dark" (click)="editarTrabajador(t)">Editar</button></td></tr>
+}</tbody></table></div>
+</div></section>
+<section class="col-xl-7"><div class="card p-3">
+  <h3 class="h5">{{tarifaCabecera.id?'Editar tarifa de cabecera':'Nueva tarifa de cabecera'}}</h3>
+  <form #tarifaCabForm="ngForm" (ngSubmit)="guardarTarifaCabecera()" class="row g-2">
+    <label class="col-md-4">Modelo de cabecera<input class="form-control" name="modeloCab" [(ngModel)]="tarifaCabecera.modeloCabecera" required maxlength="100" [readonly]="!!tarifaCabecera.id" placeholder="Ej. Capitoné"></label>
+    <label class="col-md-4">Medida<select class="form-select" name="medidaCab" [(ngModel)]="tarifaCabecera.medida" required [disabled]="!!tarifaCabecera.id">@for (m of medidas; track m) {<option [value]="m">{{m}}</option>}</select></label>
+    <label class="col-md-4">Material<input class="form-control" name="materialCab" [(ngModel)]="tarifaCabecera.material" required maxlength="100" [readonly]="!!tarifaCabecera.id" placeholder="Ej. Cuerina"></label>
+    <label class="col-md-4">Monto por unidad ($)<input class="form-control" name="montoCab" type="number" min="0" step="0.01" required [(ngModel)]="tarifaCabecera.montoUnitario"></label>
+    <label class="col-md-4">Vigente desde<input class="form-control" name="desdeCab" type="date" required [(ngModel)]="tarifaCabecera.vigenteDesde"></label>
+    <label class="col-md-4">Vigente hasta (opcional)<input class="form-control" name="hastaCab" type="date" [min]="tarifaCabecera.vigenteDesde" [(ngModel)]="tarifaCabecera.vigenteHasta"></label>
+    <div class="d-flex gap-2"><button class="btn btn-ld-gold" [disabled]="guardando||!tarifaCabForm.valid">Guardar tarifa</button><button type="button" class="btn btn-outline-dark" (click)="tarifaCabecera=nuevaTarifaCabecera()">Limpiar</button></div>
+  </form>
+  <div class="table-responsive mt-3"><table class="table"><thead><tr><th>Modelo · Medida · Material</th><th>Por unidad</th><th>Vigencia</th><th></th></tr></thead><tbody>@for (t of tarifasCabecera; track t.id) {
+  <tr><td>{{t.modeloCabecera}} · {{t.medida}} · {{t.material}}</td><td>{{t.montoUnitario|number:'1.2-2'}}</td><td>{{t.vigenteDesde}} → {{t.vigenteHasta||'Abierta'}}</td><td><button class="btn btn-sm btn-outline-dark" (click)="editarTarifaCabecera(t)">Editar</button></td></tr>
+}</tbody></table></div>
+</div></section></div>

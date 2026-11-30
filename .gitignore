@@ -21,3 +21,4 @@ Thumbs.db
 
 # Registros de ejecución y archivos rotados
 logs/
+/.tools/

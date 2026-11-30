@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Component
 public class DataSeeder implements ApplicationRunner {
@@ -27,6 +28,8 @@ public class DataSeeder implements ApplicationRunner {
     private final PrecioComisionRepository precioComisionRepository;
     private final PasswordEncoder passwordEncoder;
     private final SeedProperties seedProperties;
+    private final TrabajadorRepository trabajadorRepository;
+    private final TarifaCabeceraRepository tarifaCabeceraRepository;
 
     public DataSeeder(UsuarioRepository usuarioRepository,
                       ModeloRepository modeloRepository,
@@ -35,7 +38,11 @@ public class DataSeeder implements ApplicationRunner {
                       DespachoRepository despachoRepository,
                       PrecioComisionRepository precioComisionRepository,
                       PasswordEncoder passwordEncoder,
-                      SeedProperties seedProperties) {
+                      SeedProperties seedProperties,
+                      TrabajadorRepository trabajadorRepository,
+                      TarifaCabeceraRepository tarifaCabeceraRepository) {
+        this.trabajadorRepository = trabajadorRepository;
+        this.tarifaCabeceraRepository = tarifaCabeceraRepository;
         this.usuarioRepository = usuarioRepository;
         this.modeloRepository = modeloRepository;
         this.ordenRepository = ordenRepository;
@@ -57,6 +64,27 @@ public class DataSeeder implements ApplicationRunner {
         seedPreciosComision();
         seedOrdenesYLotes();
         seedDespachos();
+        seedCabeceras();
+    }
+
+    private void seedCabeceras() {
+        if (trabajadorRepository.count() == 0) {
+            for (String nombre : List.of("Carlos Quispe", "Ana Huamán", "Luis Paredes")) {
+                trabajadorRepository.save(Trabajador.builder().nombre(nombre).build());
+            }
+        }
+        if (tarifaCabeceraRepository.count() > 0) return;
+        LocalDate desde = LocalDate.now().minusMonths(3);
+        Map<String, BigDecimal> basePorMedida = Map.of("1.5 Plazas", new BigDecimal("12.00"), "2 Plazas", new BigDecimal("14.00"),
+            "Queen", new BigDecimal("16.00"), "King", new BigDecimal("18.00"));
+        Map<String, BigDecimal> extraPorMaterial = Map.of("Tela", BigDecimal.ZERO, "Cuerina", new BigDecimal("3.00"));
+        for (String modelo : List.of("Capitoné", "Lisa")) {
+            BigDecimal extraModelo = "Capitoné".equals(modelo) ? new BigDecimal("5.00") : BigDecimal.ZERO;
+            basePorMedida.forEach((medida, base) -> extraPorMaterial.forEach((material, extra) ->
+                tarifaCabeceraRepository.save(TarifaCabecera.builder().modeloCabecera(modelo).medida(medida).material(material)
+                    .montoUnitario(base.add(extra).add(extraModelo)).vigenteDesde(desde).build())));
+        }
+        log.info("Seed cabeceras completado: trabajadores y tarifas.");
     }
 
     private void seedUsuarios() {

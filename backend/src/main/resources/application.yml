@@ -106,6 +106,10 @@ app:
         correo: lucia.fernandez@latindream.com
         rol: contabilidad
         turno: Turno A
+      - nombre: Carmen Torres
+        correo: carmen.torres@latindream.com
+        rol: caja_chica
+        turno: Turno A
       - nombre: Diego Ruiz
         correo: diego.ruiz@latindream.com
         rol: conductor

@@ -1,11 +1,12 @@
 import { AuthService } from '../../core/auth.service';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { DespachosService, DespachosData, Despacho } from '../../core/services/despachos.service';
 
 @Component({
     selector: 'app-despacho',
     templateUrl: './despacho.component.html',
     styleUrls: ['./despacho.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class DespachoComponent implements OnInit {
@@ -21,6 +22,10 @@ export class DespachoComponent implements OnInit {
   resumen = '';
   detalleAbierto: Despacho | null = null;
   rutaAbierta: string | null = null;
+  /** Código del despacho cuya ubicación se está obteniendo/enviando. */
+  compartiendo: string | null = null;
+  mensajeUbicacion = '';
+  errorUbicacion = '';
   modalEstadoVisible = false;
   despachoSeleccionado: Despacho | null = null;
 
@@ -105,7 +110,29 @@ export class DespachoComponent implements OnInit {
     this.detalleAbierto = d;
   }
 
+  /** El conductor envía su posición actual; el mapa muestra el último punto compartido. */
+  compartirUbicacion(d: Despacho): void {
+    if (this.compartiendo) return;
+    this.mensajeUbicacion = ''; this.errorUbicacion = '';
+    const geo = typeof navigator !== 'undefined' ? navigator.geolocation : undefined;
+    if (!geo) { this.errorUbicacion = 'Este navegador no permite obtener la ubicación.'; return; }
+    this.compartiendo = d.codigo;
+    geo.getCurrentPosition(pos => {
+      const punto = { lat: pos.coords.latitude, lng: pos.coords.longitude, precision: pos.coords.accuracy != null ? Math.round(pos.coords.accuracy) : null };
+      this.despachosService.compartirUbicacion(d.codigo, punto).subscribe({
+        next: u => { d.ubicacion = u; this.compartiendo = null; this.mensajeUbicacion = 'Ubicación compartida.'; },
+        error: e => { this.compartiendo = null; this.errorUbicacion = e?.error?.mensaje || 'No se pudo guardar la ubicación.'; }
+      });
+    }, err => {
+      this.compartiendo = null;
+      this.errorUbicacion = err?.code === 1 ? 'Permite el acceso a la ubicación en el navegador para compartirla.'
+        : err?.code === 3 ? 'No se obtuvo señal de ubicación a tiempo. Inténtalo de nuevo.'
+        : 'No se pudo obtener la ubicación (requiere HTTPS y GPS activo).';
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  }
+
   visualizarRuta(d: Despacho): void {
+    this.mensajeUbicacion = ''; this.errorUbicacion = '';
     this.rutaAbierta = this.rutaAbierta === d.codigo ? null : d.codigo;
   }
 

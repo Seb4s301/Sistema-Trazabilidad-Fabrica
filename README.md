@@ -26,7 +26,7 @@ El proyecto implementa una arquitectura desacoplada en **N capas**, garantizando
 ┌─────────────────────────────────────────────────────────────┐
 │                 CAPA DE PRESENTACIÓN                        │
 │   • Controllers REST (Spring Web)                           │
-│   • UI / Single Page Application (Angular 21 + Bootstrap 5) │
+│   • UI / Single Page Application (Angular 22 + Bootstrap 5) │
 └──────────────────────────────┬──────────────────────────────┘
                                │ (Consume DTOs)
                                ▼
@@ -140,7 +140,7 @@ Recursos (`backend/src/main/resources/`): `application.yml`, `logback-spring.xml
 
 ## 3. Librerías Clave y su Uso
 
-### A) Apache POI (`org.apache.poi:poi` & `poi-ooxml` v5.2.5)
+### A) Apache POI (`org.apache.poi:poi` & `poi-ooxml` v6.0.0)
 - **Dónde se usa**: [`ReporteExcelService.java`](file:///c:/Users/Sebas301/Documents/GitHub/Sistema-Trazabilidad-Fabrica/backend/src/main/java/com/latin/dream/erp/application/service/ReporteExcelService.java).
 - **Propósito**: Generación nativa en memoria de reportes ejecutivos en formato Microsoft Excel (`.xlsx`).
 - **Características aplicadas**:
@@ -160,7 +160,7 @@ Recursos (`backend/src/main/resources/`): `application.yml`, `logback-spring.xml
   - Rotación automática diaria y compresión en archivos `.gz` con política de retención de 30 días y límite de 1 GB.
   - Nivel `INFO` por defecto, configurable con `APP_LOG_LEVEL`. No se registran sentencias SQL ni sus parámetros (`JPA_SHOW_SQL=false`), y los errores 500 no devuelven detalle interno al cliente.
 
-### C) Apache Commons Lang (`org.apache.commons:commons-lang3` v3.14.0)
+### C) Apache Commons Lang (`org.apache.commons:commons-lang3` v3.22.0)
 - **Dónde se usa**: [`NumeroOrdenService.java`](file:///c:/Users/Sebas301/Documents/GitHub/Sistema-Trazabilidad-Fabrica/backend/src/main/java/com/latin/dream/erp/application/service/NumeroOrdenService.java), [`DespachoService.java`](file:///c:/Users/Sebas301/Documents/GitHub/Sistema-Trazabilidad-Fabrica/backend/src/main/java/com/latin/dream/erp/application/service/DespachoService.java), [`ProduccionService.java`](file:///c:/Users/Sebas301/Documents/GitHub/Sistema-Trazabilidad-Fabrica/backend/src/main/java/com/latin/dream/erp/application/service/ProduccionService.java) y [`ReporteExcelService.java`](file:///c:/Users/Sebas301/Documents/GitHub/Sistema-Trazabilidad-Fabrica/backend/src/main/java/com/latin/dream/erp/application/service/ReporteExcelService.java).
 - **Propósito**: Robustez en el manejo de cadenas, protección contra valores nulos y formateo de correlativos.
 - **Funciones clave utilizadas**:
@@ -222,19 +222,24 @@ Prefijo base: `http://localhost:8080/api/v1`
 
 ## 6. Pila Tecnológica
 
-- **Frontend**: Angular 21 LTS, TypeScript 5.9, SCSS modular, Bootstrap 5, Chart.js.
-- **Backend**: Java 17/24, Spring Boot 3.5.x, Spring Data JPA, Spring Security, Hibernate 6.
-- **Librerías Auxiliares**: Apache POI 5.2.5, Apache Commons Lang3 3.14.0, Logback, JJWT 0.12.3, Lombok.
-- **Base de Datos**: PostgreSQL 17 alojado en **Supabase**, con migraciones **Flyway**.
-- **Gestión de Dependencias**: Maven 3.9+ (Backend) y npm / Node.js (Frontend).
+- **Frontend**: Angular y CLI 22.3.0, TypeScript 6.0.3, SCSS modular, Bootstrap 5.3.9, Chart.js 4.6.2, RxJS 7.8.2, Zone.js 0.16.3 y tslib 2.9.1. Compilación con `@angular/build` (esbuild).
+- **Backend**: Java 25 LTS (Temurin 25.0.5.1), Spring Boot 4.2.0, Spring Data JPA 4.2.0, Spring Security 7.2.0, Hibernate ORM 7.4.15.Final y Jackson 3.1.8 para HTTP.
+- **Librerías Auxiliares**: Apache POI 6.0.0, Apache Commons Lang3 3.22.0, Logback 1.6.6, JJWT 0.13.0 y Lombok 1.18.48. JJWT usa Jackson 2.21.8 internamente; ambas ramas de Jackson son gestionadas por Spring Boot.
+- **Base de Datos**: PostgreSQL 17 alojado en **Supabase**, controlador JDBC 42.7.15 y migraciones **Flyway** 12.11.0. Las pruebas usan H2 2.5.252 aislada.
+- **Gestión de Dependencias**: Maven 3.10.2 mediante Maven Wrapper (Backend), Node.js 26.13.1 LTS y npm 11.20.0 (Frontend).
+
+Versiones verificadas el 29 de noviembre de 2026. Spring Boot gestiona las versiones compatibles de Spring Data, Spring Security, Hibernate, Jackson, Logback y Flyway mediante su BOM; no se actualizan individualmente fuera de esa combinación. TypeScript permanece en la última rama 6.0 compatible con Angular 22. `npm audit` reportó 0 vulnerabilidades en producción y desarrollo tras una instalación limpia con `npm ci`.
+
+El servidor PostgreSQL de Supabase es un servicio externo: actualizar el controlador JDBC no cambia su versión. Cualquier actualización del servidor se realiza desde Supabase y requiere una migración independiente; este cambio mantiene la instancia existente.
 
 ---
 
 ## 7. Instalación y Puesta en Marcha
 
 ### Requisitos Previos:
-- Java JDK 17 o superior.
-- Node.js 20.19+, 22.12+ o 24+ y npm (lo exige Angular 21).
+- Java JDK 25 LTS; la versión de referencia está en `.java-version`. Configura `JAVA_HOME` con ese JDK.
+- Node.js 26.13.1 LTS (`frontend/.nvmrc`) y npm 11.20.0 (`frontend/package.json`). Angular 22 admite Node.js `^22.22.3 || ^24.15.0 || >=26.0.0`.
+- Maven Wrapper incluido; no se necesita instalar Maven globalmente. En Windows usa `.\mvnw.cmd` en lugar de `./mvnw`.
 - Acceso a internet para conectar con Supabase PostgreSQL.
 
 ### 1. Configurar variables de entorno:
@@ -249,17 +254,17 @@ Usa `JWT_EXPIRATION=3600000` (1 hora). Las demás variables tienen valores por d
 ### 2. Ejecutar el Backend:
 ```bash
 cd backend
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
-*El backend iniciará en `http://localhost:8080/api/v1` aplicará con Flyway las migraciones pendientes de `backend/src/main/resources/db/migration` y validará las tablas. La semilla solo se activa con `APP_SEED_ENABLED=true`.*
+*El backend iniciará en `http://localhost:8081/api/v1`, aplicará con Flyway las migraciones pendientes de `backend/src/main/resources/db/migration` y validará las tablas. La semilla solo se activa con `APP_SEED_ENABLED=true`.*
 
 ### 3. Ejecutar el Frontend:
 ```bash
 cd frontend
-npm install
+npm ci
 npm run start -- --port 4200
 ```
-*Abrir navegador en `http://localhost:4200/`.* Tras la actualización a Angular 21 hay que volver a ejecutar `npm install`.
+*Abrir navegador en `http://localhost:4200/`.* Tras actualizar las dependencias, ejecuta `npm ci` para instalar las versiones del lockfile.
 
 En desarrollo, el frontend apunta a `http://localhost:8081/api/v1` (`frontend/src/environments/environment.ts`). Si el backend corre en 8080, pon `SERVER_PORT=8081` en `.env` o ajusta ese archivo.
 
@@ -287,7 +292,7 @@ Con `APP_SEED_ENABLED=true` se crean los siguientes usuarios si la tabla está v
 - Las comisiones se dividen en Tapicería (`tapiceria`), Carpintería (`carpinteria`) y Cabeceras (`cabeceras`). Cada orden tiene tarifas, liquidaciones y pagos independientes por área. Las consultas `/comisiones`, `/comisiones/reporte/excel` y la acción `/comisiones/ordenes/{id}/liquidar` aceptan `area` como parámetro; si se omite, usan Tapicería. Las tarifas se configuran por modelo y área desde `/administracion`.
 - Las comisiones se consultan por mes de creación de la orden y usan la tarifa vigente en su fecha de registro. La liquidación se habilita solo después de la entrega total y congela cantidades, precio, porcentaje e importe. El pago requiere una referencia y conserva usuario y fecha. Pantalla y Excel comparten el cálculo y el período.
 - En producción, sirve el frontend junto a un proxy para `/api/v1` hacia el backend.
-- Comprobaciones: `cd backend; mvn test` y `cd frontend; npm test; npm run build`.
+- Comprobaciones: en `backend`, `./mvnw clean verify`; en `frontend`, `npm test` y `npm run build`.
 
 ## Flujos operativos completos
 
@@ -303,7 +308,7 @@ Con `APP_SEED_ENABLED=true` se crean los siguientes usuarios si la tabla está v
 
 ### Comprobaciones locales
 
-`mvn test` ejecuta pruebas de permisos y regresión, además de recorridos con repositorios y transacciones reales sobre H2 aislada. El bloqueo asesor específico de PostgreSQL se sustituye en esas pruebas; nunca se escriben datos de prueba en Supabase. `npm test` comprueba edición, reintentos, sesiones y cantidades de despacho. `npm run build` valida las plantillas Angular y genera producción.
+`./mvnw clean verify` ejecuta 51 pruebas de permisos y regresión, además de recorridos con repositorios y transacciones reales sobre H2 aislada, y genera el JAR ejecutable. El bloqueo asesor específico de PostgreSQL se sustituye en esas pruebas; nunca se escriben datos de prueba en Supabase. `npm test` ejecuta 15 pruebas de edición, reintentos, sesiones y cantidades de despacho. `npm run build` valida las plantillas Angular y genera producción en `frontend/dist/erp-produccion-frontend`.
 
 El esquema inicial (migración V1) agrega el área a tarifas y liquidaciones, conserva los registros anteriores en Tapicería y permite una liquidación por orden y área. Flyway la aplica al iniciar el backend. Carpintería y Cabeceras requieren sus propias tarifas; hasta configurarlas, sus comisiones muestran «Sin tarifa».
 
@@ -320,7 +325,7 @@ Se corrigieron los 4 hallazgos de severidad alta y los 7 de severidad media del 
 | A-01 | Clave JWT débil o de ejemplo | El backend valida `JWT_SECRET` al arrancar (≥ 32 bytes, sin valores de ejemplo) y no arranca si no cumple. |
 | A-02 | Tokens sin revocación y con vida larga | Access token de 1 h + refresh token de 7 días con rotación. El logout incrementa `usuarios.token_version` e invalida todas las sesiones. Los tokens llevan `iss`, `aud` y `typ`. |
 | A-03 | `/catalogos` exponía usuarios y correos | Ya no devuelve usuarios. Existe `/administracion/usuarios`, sin correos y solo para gerencia. |
-| A-04 | Angular 17 sin soporte | Actualizado a Angular 21 LTS. `npm audit --omit=dev`: 0 vulnerabilidades. |
+| A-04 | Angular 17 sin soporte | Actualizado a Angular 22.3, con TypeScript 6.0 y Node.js 26 LTS. |
 | M-01 | Cualquier rol podía descargar guías de remisión | Solo gerente, supervisora y conductor. |
 | M-02 | CORS con patrones y credenciales | Orígenes exactos; un comodín en `CORS_ALLOWED_ORIGINS` impide arrancar. |
 | M-03 | DDL ejecutado en cada arranque | Migraciones versionadas con Flyway. |
@@ -332,8 +337,8 @@ Se corrigieron los 4 hallazgos de severidad alta y los 7 de severidad media del 
 ### Qué cambia al hacer pull
 
 1. **`.env`**: añade un `JWT_SECRET` propio y robusto (ver sección 7). Recomendado: `JWT_EXPIRATION=3600000`.
-2. **Frontend**: ejecuta `npm install` (Angular 21) con Node 20.19+ o superior.
+2. **Herramientas y dependencias**: usa Java 25 LTS, ejecuta `./mvnw clean verify` en `backend` y `npm ci` en `frontend` con Node.js 26.13.1 LTS. El wrapper descarga Maven 3.10.2 y verifica su SHA-256.
 3. **Base de datos**: no hay que correr SQL a mano. Al arrancar, Flyway marca la base existente como versión 1 y aplica `V2` (columna `token_version`). Ya se aplicó en Supabase.
 4. **Sesión**: tras actualizar, todos deben iniciar sesión de nuevo; los tokens que versiones anteriores guardaban en el navegador se borran.
 5. **Uso diario**: "Recordarme" mantiene la sesión 7 días; sin marcarlo, termina al cerrar el navegador. La guía de remisión ya no se previsualiza: se descarga.
-6. **Producción detrás de un proxy**: usa `FORWARD_HEADERS_STRATEGY=native` para que el bloqueo por IP vea la IP real, y define `CORS_ALLOWED_ORIGINS` con el dominio exacto.
+6. **Producción detrás de un proxy**: usa `FORWARD_HEADERS_STRATEGY=native` para que el bloqueo por IP vea la IP real, y define `CORS_ALLOWED_ORIGINS` con el dominio exacto.}

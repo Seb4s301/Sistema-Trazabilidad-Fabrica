@@ -29,9 +29,63 @@ public class ReporteExcelService {
     private static final Logger log = LoggerFactory.getLogger(ReporteExcelService.class);
 
     private final ComisionesService comisionesService;
+    private final CabeceraService cabeceraService;
 
-    public ReporteExcelService(ComisionesService comisionesService) {
+    public ReporteExcelService(ComisionesService comisionesService) { this(comisionesService, null); }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ReporteExcelService(ComisionesService comisionesService, CabeceraService cabeceraService) {
         this.comisionesService = comisionesService;
+        this.cabeceraService = cabeceraService;
+    }
+
+    /** Cabeceras: una fila por trabajo aprobado, agrupado por trabajador, con subtotales. */
+    @SuppressWarnings("unchecked")
+    public byte[] exportarComisionesCabeceras(java.time.YearMonth periodo) {
+        List<Map<String, Object>> filas = (List<Map<String, Object>>) cabeceraService.comisiones(periodo).get("filas");
+        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("Cabeceras por trabajador");
+            CellStyle bold = workbook.createCellStyle();
+            Font font = workbook.createFont(); font.setBold(true); bold.setFont(font);
+            CellStyle dinero = workbook.createCellStyle();
+            dinero.setDataFormat(workbook.createDataFormat().getFormat("$#,##0.00"));
+
+            sheet.createRow(0).createCell(0).setCellValue("LATIN DREAM - CABECERAS: PAGO POR TRABAJADOR");
+            sheet.getRow(0).getCell(0).setCellStyle(bold);
+            sheet.createRow(1).createCell(0).setCellValue("Período " + periodo + " · Fecha de exportación: " + LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+            String[] headers = {"Trabajador", "Orden", "Modelo", "Medida", "Material", "Unidades", "Monto unitario ($)", "Monto ($)", "Estado", "Aprobado por", "Referencia de pago"};
+            Row h = sheet.createRow(3);
+            for (int i = 0; i < headers.length; i++) { h.createCell(i).setCellValue(headers[i]); h.getCell(i).setCellStyle(bold); }
+
+            int r = 4;
+            for (Map<String, Object> fila : filas) {
+                for (Map<String, Object> t : (List<Map<String, Object>>) fila.get("detalle")) {
+                    Row row = sheet.createRow(r++);
+                    row.createCell(0).setCellValue((String) fila.get("trabajador"));
+                    row.createCell(1).setCellValue((String) t.get("orden"));
+                    row.createCell(2).setCellValue((String) t.get("modelo"));
+                    row.createCell(3).setCellValue((String) t.get("medida"));
+                    row.createCell(4).setCellValue((String) t.get("material"));
+                    row.createCell(5).setCellValue((Integer) t.get("unidades"));
+                    row.createCell(6).setCellValue(((BigDecimal) t.get("montoUnitario")).doubleValue()); row.getCell(6).setCellStyle(dinero);
+                    row.createCell(7).setCellValue(((BigDecimal) t.get("monto")).doubleValue()); row.getCell(7).setCellStyle(dinero);
+                    row.createCell(8).setCellValue("pagado".equals(t.get("estado")) ? "Pagado" : "Pendiente");
+                    row.createCell(9).setCellValue(java.util.Objects.toString(t.get("verificadoPor"), ""));
+                    row.createCell(10).setCellValue(java.util.Objects.toString(t.get("referenciaPago"), ""));
+                }
+                Row sub = sheet.createRow(r++);
+                sub.createCell(0).setCellValue("Total " + fila.get("trabajador")); sub.getCell(0).setCellStyle(bold);
+                sub.createCell(5).setCellValue((Integer) fila.get("unidades"));
+                sub.createCell(7).setCellValue(((BigDecimal) fila.get("total")).doubleValue()); sub.getCell(7).setCellStyle(dinero);
+                sub.createCell(8).setCellValue("Pendiente: $" + fila.get("pendiente"));
+                r++;
+            }
+            for (int i = 0; i < headers.length; i++) sheet.autoSizeColumn(i);
+            workbook.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new RuntimeException("Error en generación de reporte Excel", e);
+        }
     }
 
     /**

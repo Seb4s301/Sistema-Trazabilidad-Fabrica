@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subscription } from 'rxjs';
 import { Despacho, DespachosService } from '../../core/services/despachos.service';
@@ -7,6 +7,7 @@ import { Despacho, DespachosService } from '../../core/services/despachos.servic
     selector: 'app-detalle-despacho-modal',
     imports: [CommonModule],
     templateUrl: './detalle-despacho-modal.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../../shared/modal.scss', './detalle-despacho-modal.component.scss']
 })
 export class DetalleDespachoModalComponent implements AfterViewInit, OnDestroy {

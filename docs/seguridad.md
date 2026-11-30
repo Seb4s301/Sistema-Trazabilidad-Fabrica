@@ -42,10 +42,11 @@ Rutas abreviadas: `backend/…/` equivale a `backend/src/main/java/com/latin/dre
 
 ### A-04 · Angular 17 sin soporte
 
-- Actualizado a **Angular 21.2 LTS** con `ng update` versión a versión. También se actualizaron TypeScript 5.9 y zone.js 0.15.
-- Se quitó `"packageManager": "yarn@…"` de `package.json`: el proyecto usa **npm**.
-- `npm audit --omit=dev`: 0 vulnerabilidades. Quedan 21 avisos moderados solo en dependencias de desarrollo (`glob`, `minimatch`, `uuid`), que no llegan al build de producción.
-- **Requiere Node 20.19+, 22.12+ o 24+.**
+- Actualizado a **Angular 22.3.0**, TypeScript 6.0.3 y Zone.js 0.16.3 con las migraciones oficiales de Angular. Se conserva explícitamente la detección de cambios y el transporte XHR de la aplicación.
+- El proyecto usa **npm 11.20.0**, declarado en `packageManager`, y el constructor actual `@angular/build` (esbuild).
+- El lockfile se instala con `npm ci`. `npm audit` reportó **0 vulnerabilidades**, tanto en producción como en desarrollo, el 29 de noviembre de 2026; vuelve a ejecutarlo para revisar los avisos vigentes.
+- **Versión de referencia: Node.js 26.13.1 LTS**, indicada en `frontend/.nvmrc`.
+- El backend usa Java 25 LTS y Spring Boot 4.2.0; sus dependencias de seguridad y JSON se gestionan con el BOM de Spring Boot. Las versiones completas están en la sección «Pila Tecnológica» del [README](../README.md).
 
 ---
 
@@ -125,14 +126,14 @@ La plantilla completa está en [`.env.example`](../.env.example).
 
 ```bash
 cd backend
-mvn test              # 51 pruebas, incluidas las de seguridad
-mvn spring-boot:run   # debe mostrar "Successfully validated/applied ... migrations"
+./mvnw clean verify   # Java 25; 51 pruebas, incluidas las de seguridad
+./mvnw spring-boot:run # debe mostrar "Successfully validated/applied ... migrations"
 
 cd ../frontend
-npm install
+npm ci
 npm test              # 15 pruebas
 npm run build
-npm audit --omit=dev  # 0 vulnerabilidades
+npm audit --omit=dev  # consulta los avisos vigentes
 ```
 
 Comprobaciones manuales:

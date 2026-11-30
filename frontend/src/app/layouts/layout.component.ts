@@ -1,5 +1,5 @@
 import { AuthService } from '../core/auth.service';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 
@@ -7,6 +7,7 @@ import { filter } from 'rxjs/operators';
     selector: 'app-layout',
     templateUrl: './layout.component.html',
     styleUrls: ['./layout.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class LayoutComponent implements OnInit {
@@ -42,6 +43,7 @@ export class LayoutComponent implements OnInit {
     if (url.startsWith('/ordenes')) return 'Órdenes';
     if (url.startsWith('/produccion')) return 'Producción';
     if (url.startsWith('/comisiones')) return 'Comisiones';
+    if (url.startsWith('/cabeceras')) return 'Cabeceras';
     if (url.startsWith('/despacho')) return 'Despacho y Transporte';
     return 'Resumen';
   }

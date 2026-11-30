@@ -1,8 +1,9 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 export interface RegistroHistorial { fecha: string; anterior?: string; estado?: string; origen?: string; destino?: string; usuario?: string; responsable?: string; resultado?: string; notas?: string; }
 @Component({
-    selector: 'app-historial', imports: [CommonModule], styleUrls: ['./modal.scss'], template: `
+    selector: 'app-historial', imports: [CommonModule], styleUrls: ['./modal.scss'], changeDetection: ChangeDetectionStrategy.Eager,
+ template: `
 <div class="modal-backdrop" role="dialog" aria-modal="true" (click)="cerrado.emit()">
   <section class="modal-panel" (click)="$event.stopPropagation()">
     <header class="modal-header"><h2 class="modal-title">{{ titulo }}</h2><button class="modal-close" (click)="cerrado.emit()" aria-label="Cerrar">×</button></header>

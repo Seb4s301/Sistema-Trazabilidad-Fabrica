@@ -1,6 +1,7 @@
 # Documentación técnica
 
 - [Seguridad: correcciones del pentest](seguridad.md): hallazgos A-01 a A-04 y M-01 a M-07, variables de entorno y comprobaciones.
+- [Manifiestos de dependencias](dependencias.md): análisis de importaciones, versiones estables y manifiestos de referencia [npm](package.json) y [Maven](pom.xml).
 - Base de datos y pruebas: más abajo.
 
 # Base de datos y pruebas

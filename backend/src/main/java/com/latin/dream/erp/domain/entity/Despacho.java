@@ -66,6 +66,23 @@ public class Despacho {
     @Column(length = 100)
     private String conductor;
 
+    /** Última ubicación compartida por el conductor (no es seguimiento en tiempo real). */
+    @Column(name = "ubicacion_lat", precision = 9, scale = 6)
+    private java.math.BigDecimal ubicacionLat;
+
+    @Column(name = "ubicacion_lng", precision = 9, scale = 6)
+    private java.math.BigDecimal ubicacionLng;
+
+    @Column(name = "ubicacion_precision")
+    private Integer ubicacionPrecision;
+
+    @Column(name = "ubicacion_en")
+    private LocalDateTime ubicacionEn;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ubicacion_por")
+    private Usuario ubicacionPor;
+
     @Column(name = "creado_en", nullable = false)
     private LocalDateTime creadoEn;
 

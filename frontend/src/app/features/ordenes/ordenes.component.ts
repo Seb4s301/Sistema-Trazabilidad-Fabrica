@@ -2,13 +2,14 @@ import { AuthService } from '../../core/auth.service';
 import { ProduccionService } from '../../core/services/produccion.service';
 import { ActivatedRoute } from '@angular/router';
 import { RegistroHistorial } from '../../shared/historial.component';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { OrdenesService, Orden, OrdenFiltros } from '../../core/services/ordenes.service';
 
 @Component({
     selector: 'app-ordenes',
     templateUrl: './ordenes.component.html',
     styleUrls: ['./ordenes.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class OrdenesComponent implements OnInit {

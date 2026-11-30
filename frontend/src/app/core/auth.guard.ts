@@ -10,8 +10,12 @@ export class AuthGuard implements CanActivate, CanActivateChild {
 
   canActivateChild(route: ActivatedRouteSnapshot): boolean | UrlTree {
     if (!this.authService.tieneToken()) return this.router.createUrlTree(['/login']);
-    if (route.routeConfig?.path === 'administracion' && !this.authService.puedeAdministrar()) return this.router.createUrlTree(['/resumen']);
-    if (route.routeConfig?.path === 'comisiones' && !this.authService.puedeVerComisiones()) return this.router.createUrlTree(['/resumen']);
+    // La sección es el primer segmento de la ruta (ordenes/nueva → ordenes).
+    const seccion = (route.routeConfig?.path || '').split('/')[0];
+    if (seccion && !this.authService.puedeVer(seccion)) {
+      const inicio = this.authService.rutaInicial();
+      return this.router.createUrlTree([inicio === '/' + seccion ? '/login' : inicio]);
+    }
     if (['ordenes/nueva', 'ordenes/:numero/editar'].includes(route.routeConfig?.path || '') && !this.authService.puedeCrearOrden()) return this.router.createUrlTree(['/ordenes']);
     return true;
   }

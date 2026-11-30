@@ -7,7 +7,7 @@ import com.latin.dream.erp.infrastructure.security.*;
 import com.latin.dream.erp.presentation.controller.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -16,7 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
-@WebMvcTest(controllers = {OrdenController.class, ComisionesController.class, ProduccionController.class, DespachoController.class, AdministracionController.class}, properties = {"api.prefix=/api/prueba"})
+@WebMvcTest(controllers = {DashboardController.class, OrdenController.class, ComisionesController.class, ProduccionController.class, DespachoController.class, AdministracionController.class, CabeceraController.class}, properties = {"api.prefix=/api/prueba"})
 @Import({SecurityConfig.class, JwtAuthFilter.class})
 class SeguridadApiTest {
     @Autowired MockMvc mvc;
@@ -29,6 +29,81 @@ class SeguridadApiTest {
     @MockitoBean ReporteExcelService reportes;
     @MockitoBean ProduccionService produccion;
     @MockitoBean DespachoService despachos;
+    @MockitoBean CabeceraService cabeceras;
+    @MockitoBean DashboardService dashboard;
+
+    @Test void cadaRolSoloLeeLosModulosQueLeCorresponden() throws Exception {
+        String[][] permitidos = {
+            {"/resumen", "gerente,supervisora"},
+            {"/ordenes", "gerente,supervisora,vendedora,encargado_area,contabilidad,caja_chica"},
+            {"/ordenes/OP-1/historial", "gerente,supervisora,vendedora,encargado_area,contabilidad,caja_chica"},
+            {"/produccion", "gerente,supervisora,encargado_area,vendedora,contabilidad,caja_chica"},
+            {"/produccion/lotes/L1/historial", "gerente,supervisora,encargado_area,vendedora,contabilidad,caja_chica"},
+            {"/despachos", "gerente,supervisora,conductor,vendedora,contabilidad,caja_chica"},
+            {"/despachos/lotes-disponibles", "gerente,supervisora,conductor"},
+            {"/cabeceras", "gerente,supervisora,encargado_area,contabilidad,caja_chica"},
+            {"/comisiones", "gerente,supervisora,contabilidad,caja_chica"},
+            {"/administracion", "gerente,supervisora"}
+        };
+        String[] roles = {"gerente","supervisora","vendedora","encargado_area","contabilidad","caja_chica","conductor"};
+        for (String[] regla : permitidos) {
+            var con = java.util.Set.of(regla[1].split(","));
+            for (String rol : roles) {
+                int estado = mvc.perform(get("/api/prueba" + regla[0]).with(user("u").authorities(() -> rol))).andReturn().getResponse().getStatus();
+                if (con.contains(rol)) org.junit.jupiter.api.Assertions.assertNotEquals(403, estado, rol + " debería leer " + regla[0]);
+                else org.junit.jupiter.api.Assertions.assertEquals(403, estado, rol + " no debería leer " + regla[0]);
+            }
+        }
+    }
+
+    @Test void cabecerasRespetaElRolDeCadaPaso() throws Exception {
+        String asignar="{\"trabajadorId\":\"w1\"}";
+        String foto="{\"nombre\":\"f.jpg\",\"contenidoBase64\":\"/9j/\"}";
+        String verificar="{\"resultado\":\"aprobado\"}";
+        String pago="{\"trabajoIds\":[\"t1\"],\"referencia\":\"OP-1\"}";
+        // Encargada: asigna y sube foto, pero no verifica ni paga.
+        var encargada=user("enc").authorities(() -> "encargado_area");
+        mvc.perform(post("/api/prueba/cabeceras/t1/asignar").with(encargada).contentType("application/json").content(asignar)).andExpect(status().isOk());
+        mvc.perform(post("/api/prueba/cabeceras/t1/evidencias").with(encargada).contentType("application/json").content(foto)).andExpect(status().isOk());
+        mvc.perform(post("/api/prueba/cabeceras/t1/verificar").with(encargada).contentType("application/json").content(verificar)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/prueba/cabeceras/pagos").with(encargada).contentType("application/json").content(pago)).andExpect(status().isForbidden());
+        // Supervisora verifica; contabilidad paga pero no verifica ni asigna.
+        mvc.perform(post("/api/prueba/cabeceras/t1/verificar").with(user("sup").authorities(() -> "supervisora")).contentType("application/json").content(verificar)).andExpect(status().isOk());
+        var conta=user("conta").authorities(() -> "contabilidad");
+        mvc.perform(post("/api/prueba/cabeceras/pagos").with(conta).contentType("application/json").content(pago)).andExpect(status().isOk());
+        mvc.perform(post("/api/prueba/cabeceras/t1/verificar").with(conta).contentType("application/json").content(verificar)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/prueba/cabeceras/t1/asignar").with(conta).contentType("application/json").content(asignar)).andExpect(status().isForbidden());
+        // Vendedora y conductor no ven ni operan cabeceras.
+        for (String rol : new String[]{"vendedora","conductor"}) {
+            mvc.perform(get("/api/prueba/cabeceras").with(user("u").authorities(() -> rol))).andExpect(status().isForbidden());
+            mvc.perform(get("/api/prueba/cabeceras/evidencias/e1").with(user("u").authorities(() -> rol))).andExpect(status().isForbidden());
+        }
+        // Solo gerencia administra trabajadores y tarifas de cabecera.
+        mvc.perform(post("/api/prueba/administracion/trabajadores").with(encargada).contentType("application/json").content("{\"nombre\":\"X\",\"activo\":true}")).andExpect(status().isForbidden());
+    }
+
+    @Test void soloDespachoCompartenUbicacionYSeValidaElRango() throws Exception {
+        String punto="{\"lat\":-12.05,\"lng\":-77.04,\"precision\":20}";
+        for (String rol : new String[]{"vendedora","contabilidad","encargado_area"}) {
+            mvc.perform(put("/api/prueba/despachos/DS-1/ubicacion").with(user("u").authorities(() -> rol)).contentType("application/json").content(punto))
+                .andExpect(status().isForbidden());
+        }
+        mvc.perform(put("/api/prueba/despachos/DS-1/ubicacion").with(user("chofer").authorities(() -> "conductor")).contentType("application/json").content(punto))
+            .andExpect(status().isOk());
+        mvc.perform(put("/api/prueba/despachos/DS-1/ubicacion").with(user("chofer").authorities(() -> "conductor")).contentType("application/json").content("{\"lat\":95,\"lng\":-77}"))
+            .andExpect(status().isBadRequest());
+        verify(despachos, times(1)).registrarUbicacion(eq("DS-1"), any(), any());
+    }
+
+    @Test void fotoDeCabeceraSeSirveAisladaConSuTipo() throws Exception {
+        var foto=new com.latin.dream.erp.domain.entity.EvidenciaCabecera();
+        foto.setTipo("image/png"); foto.setContenido(new byte[]{(byte)0x89,'P','N','G',0x0D,0x0A,0x1A,0x0A});
+        when(cabeceras.obtenerEvidencia("e1")).thenReturn(foto);
+        mvc.perform(get("/api/prueba/cabeceras/evidencias/e1").with(user("sup").authorities(() -> "supervisora")))
+            .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
+            .andExpect(header().string("X-Content-Type-Options","nosniff"))
+            .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("sandbox")));
+    }
 
     @Test void guiaPdfRequiereSesionYSeEntregaComoDocumento() throws Exception {
         mvc.perform(get("/api/prueba/despachos/DS-1/guia-remision")).andExpect(status().isUnauthorized());

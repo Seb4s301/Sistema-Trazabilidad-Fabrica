@@ -24,6 +24,13 @@ public class OrdenRequest {
     @Pattern(regexp = "[0-9a-fA-F-]{36}")
     private String solicitudId;
 
+    /** Cabecera opcional del pedido; null si el pedido no lleva cabecera. */
+    @jakarta.validation.Valid
+    private CabeceraDtos.CabeceraOrden cabecera;
+
+    public CabeceraDtos.CabeceraOrden getCabecera() { return cabecera; }
+    public void setCabecera(CabeceraDtos.CabeceraOrden cabecera) { this.cabecera = cabecera; }
+
     public String getSolicitudId() { return solicitudId; }
     public void setSolicitudId(String solicitudId) { this.solicitudId = solicitudId; }
 

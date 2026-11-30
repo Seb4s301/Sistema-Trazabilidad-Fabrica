@@ -2,5 +2,17 @@
     "java.compile.nullAnalysis.mode": "automatic",
     "java.configuration.updateBuildConfiguration": "interactive",
     "java.debug.settings.onBuildFailureProceed": true,
-    "liveServer.settings.port": 5501
+    "liveServer.settings.port": 5501,
+    // El proyecto compila con Java 25 (ver .java-version y backend/pom.xml).
+    "java.jdt.ls.java.home": "C:\\Program Files\\Eclipse Adoptium\\jdk-25.0.5.10002-hotspot",
+    "java.configuration.runtimes": [
+        { "name": "JavaSE-25", "path": "C:\\Program Files\\Eclipse Adoptium\\jdk-25.0.5.10002-hotspot", "default": true }
+    ],
+    "maven.terminal.customEnv": [
+        { "environmentVariable": "JAVA_HOME", "value": "C:\\Program Files\\Eclipse Adoptium\\jdk-25.0.5.10002-hotspot" }
+    ],
+    "terminal.integrated.env.windows": {
+        "JAVA_HOME": "C:\\Program Files\\Eclipse Adoptium\\jdk-25.0.5.10002-hotspot",
+        "PATH": "C:\\Program Files\\Eclipse Adoptium\\jdk-25.0.5.10002-hotspot\\bin;${env:PATH}"
+    }
 }

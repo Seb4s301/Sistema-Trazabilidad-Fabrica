@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ENDPOINTS } from '../api.config';
 
-export type AreaComision = 'tapiceria' | 'carpinteria' | 'cabeceras';
+export type AreaComision = 'tapiceria' | 'carpinteria';
 export interface SubareaComision { id: string; nombre: string; }
 export const AREAS_COMISION: { id: AreaComision; nombre: string; subareas: SubareaComision[] }[] = [
   { id: 'tapiceria', nombre: 'Tapicería', subareas: [
@@ -12,9 +12,9 @@ export const AREAS_COMISION: { id: AreaComision; nombre: string; subareas: Subar
   { id: 'carpinteria', nombre: 'Carpintería', subareas: [
     { id: 'carpinteria-tarimas-1', nombre: 'Carpintería - Tarimas 1' }, { id: 'carpinteria-tarimas-2', nombre: 'Carpintería - Tarimas 2' },
     { id: 'carpinteria-cabeceras-1', nombre: 'Carpintería - Cabeceras 1' }, { id: 'carpinteria-cabeceras-2', nombre: 'Carpintería - Cabeceras 2' }
-  ] },
-  { id: 'cabeceras', nombre: 'Cabeceras', subareas: [{ id: 'cabeceras', nombre: 'Cabeceras' }] }
+  ] }
 ];
+// Cabeceras no se liquida por orden: se paga por trabajador (ver cabeceras.service.ts).
 
 export interface ComisionFila {
   area: AreaComision;

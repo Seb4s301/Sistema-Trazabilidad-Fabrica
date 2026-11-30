@@ -19,7 +19,12 @@ export interface Orden {
   fechaEntrega?: string;
   turno?: string;
   registradoPor?: string;
+  cabecera?: CabeceraResumen | null;
 }
+
+/** Cabecera pedida dentro de una orden (null si no lleva). */
+export interface CabeceraPedido { modelo: string; medida: string | null; material: string; }
+export interface CabeceraResumen { modelo: string; medida: string; material: string; estado: string; trabajador?: string | null; }
 
 export interface OrdenFiltros {
   estado?: string;
@@ -33,6 +38,7 @@ export interface OrdenCreateRequest {
   prioridad: string | null;
   fecha_entrega: string | null;
   observaciones?: string;
+  cabecera?: CabeceraPedido | null;
 }
 
 export interface Modelo {
@@ -64,6 +70,8 @@ export interface Catalogos {
   modelos: Modelo[];
   dimensiones: Dimension[];
   rellenos: Relleno[];
+  /** Modelos y materiales de cabecera con tarifa vigente. */
+  cabeceras?: { modelos: string[]; materiales: string[] };
   // A-03: el catálogo general ya no expone usuarios (ver GET /administracion/usuarios).
 }
 
@@ -110,7 +118,8 @@ export class OrdenesService {
       cantidad: data.cantidad,
       prioridad: data.prioridad,
       fechaEntrega: data.fecha_entrega,
-      observaciones: data.observaciones ?? ''
+      observaciones: data.observaciones ?? '',
+      cabecera: data.cabecera ?? null
     };
   }
 

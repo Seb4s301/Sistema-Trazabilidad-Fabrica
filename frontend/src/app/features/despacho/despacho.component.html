@@ -141,6 +141,16 @@
                   @if (d.estado === 'cancelado') {
                     <p class="muted-small mb-0">Este despacho fue cancelado.</p>
                   }
+                  <app-mapa-ubicacion [ubicacion]="d.ubicacion" [destino]="d.destino"></app-mapa-ubicacion>
+                  @if (d.estado === 'transito' && authService.puedeGestionarDespacho()) {
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                      <button type="button" class="btn btn-ld-gold btn-sm" (click)="compartirUbicacion(d)" [disabled]="compartiendo === d.codigo">
+                        {{ compartiendo === d.codigo ? 'Obteniendo ubicación…' : (d.ubicacion ? 'Actualizar mi ubicación' : 'Compartir mi ubicación') }}
+                      </button>
+                      @if (mensajeUbicacion) { <span class="text-success small" role="status">{{ mensajeUbicacion }}</span> }
+                      @if (errorUbicacion) { <span class="text-danger small" role="alert">{{ errorUbicacion }}</span> }
+                    </div>
+                  }
                   <div class="ship-grid">
                     <div><span class="lbl">Destino</span><span class="val">{{ d.destino }}</span></div>
                     <div><span class="lbl">Vehículo</span><span class="val">{{ d.vehiculo }}</span></div>

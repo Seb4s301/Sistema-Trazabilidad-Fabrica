@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { OrdenesService, Modelo, Catalogos, OrdenCreateRequest } from '../../../core/services/ordenes.service';
 import { switchMap } from 'rxjs';
@@ -8,6 +8,7 @@ import { AuthService } from '../../../core/auth.service';
     selector: 'app-nueva-orden',
     templateUrl: './nueva.component.html',
     styleUrls: ['./nueva.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class NuevaOrdenComponent {
@@ -35,6 +36,15 @@ export class NuevaOrdenComponent {
   prioridad: string = '';
   observaciones: string = '';
 
+  // Cabecera opcional
+  llevaCabecera = false;
+  cabeceraModelo = '';
+  cabeceraMedida = '';   // vacío = misma medida que el colchón
+  cabeceraMaterial = '';
+  modelosCabecera: string[] = [];
+  materialesCabecera: string[] = [];
+  readonly medidas = ['1.5 Plazas', '2 Plazas', 'Queen', 'King'];
+
   // Resumen
   numeroOrden = 'Se asignará al confirmar';
   registradoPor = 'Usuario';
@@ -53,6 +63,10 @@ export class NuevaOrdenComponent {
           if (o.estado !== 'borrador') { this.errorCarga = 'Solo se pueden editar borradores.'; this.cargandoBorrador = false; return; }
           this.borradorId = o.id || null; this.numeroOrden = o.numero; this.modeloId = o.modeloId || null;
           this.cantidad = o.cantidad; this.fechaEntrega = o.fechaEntrega || ''; this.prioridad = o.prioridad || ''; this.observaciones = o.observaciones || '';
+          if (o.cabecera) {
+            this.llevaCabecera = true; this.cabeceraModelo = o.cabecera.modelo; this.cabeceraMaterial = o.cabecera.material;
+            this.cabeceraMedida = o.cabecera.medida === o.categoria ? '' : o.cabecera.medida;
+          }
           this.cargandoBorrador = false;
         },
         error: () => { this.errorCarga = 'No se pudo recuperar el borrador.'; this.cargandoBorrador = false; }
@@ -69,6 +83,8 @@ export class NuevaOrdenComponent {
     this.ordenesService.getCatalogos().subscribe({
       next: (data: Catalogos) => {
         this.modelos = data.modelos;
+        this.modelosCabecera = data.cabeceras?.modelos ?? [];
+        this.materialesCabecera = data.cabeceras?.materiales ?? [];
       },
       error: () => {
         this.errorCarga = 'No se pudieron cargar los datos. Comprueba la conexión y tus permisos.';
@@ -81,19 +97,33 @@ export class NuevaOrdenComponent {
     return this.modelos.find(m => m.id === this.modeloId);
   }
 
+  /** Medida efectiva de la cabecera: la elegida o, si no, la del colchón. */
+  get medidaCabecera(): string {
+    return this.cabeceraMedida || this.modeloSeleccionado?.categoria || '';
+  }
+
+  get tieneTarifaCabecera(): boolean {
+    return this.modelosCabecera.includes(this.cabeceraModelo.trim()) && this.materialesCabecera.includes(this.cabeceraMaterial.trim());
+  }
+
+  get cabeceraCompleta(): boolean {
+    return !this.llevaCabecera || (!!this.cabeceraModelo.trim() && !!this.cabeceraMaterial.trim());
+  }
+
   /** Campos que pertenecen al paso 1 (Producto). */
   get esPaso1Completo(): boolean {
     return this.modeloId !== null &&
-           this.cantidad !== null && Number.isInteger(this.cantidad) && this.cantidad >= 1;
+           this.cantidad !== null && Number.isInteger(this.cantidad) && this.cantidad >= 1 &&
+           this.cabeceraCompleta;
   }
 
   get esBorradorValido(): boolean {
-    return !this.cargandoBorrador && !this.guardando && (this.modeloId !== null || this.cantidad !== null || !!this.fechaEntrega || !!this.prioridad || !!this.observaciones)
+    return this.cabeceraCompleta && !this.cargandoBorrador && !this.guardando && (this.modeloId !== null || this.cantidad !== null || !!this.fechaEntrega || !!this.prioridad || !!this.observaciones)
       && (this.cantidad === null || (Number.isInteger(this.cantidad) && this.cantidad >= 1));
   }
 
   get esCompleto(): boolean {
-    return this.modeloId !== null &&
+    return this.cabeceraCompleta && this.modeloId !== null &&
            this.cantidad !== null && Number.isInteger(this.cantidad) && this.cantidad >= 1 &&
            !!this.fechaEntrega && !this.fechaPasada &&
            !!this.prioridad;
@@ -183,6 +213,9 @@ export class NuevaOrdenComponent {
       prioridad: this.prioridad || null,
       fecha_entrega: this.fechaEntrega || null,
       observaciones: this.observaciones,
+      cabecera: this.llevaCabecera
+        ? { modelo: this.cabeceraModelo.trim(), medida: this.cabeceraMedida || null, material: this.cabeceraMaterial.trim() }
+        : null,
     };
   }
 

@@ -20,9 +20,11 @@ import java.util.*;
 public class CatalogoController {
 
     private final ModeloRepository modeloRepository;
+    private final com.latin.dream.erp.application.service.CabeceraService cabeceraService;
 
-    public CatalogoController(ModeloRepository modeloRepository) {
+    public CatalogoController(ModeloRepository modeloRepository, com.latin.dream.erp.application.service.CabeceraService cabeceraService) {
         this.modeloRepository = modeloRepository;
+        this.cabeceraService = cabeceraService;
     }
 
     @GetMapping
@@ -45,6 +47,8 @@ public class CatalogoController {
         response.put("modelos", modelos);
         response.put("dimensiones", dimensiones);
         response.put("rellenos", rellenos);
+        // Modelos y materiales de cabecera con tarifa vigente (sin montos: los ve cualquier rol).
+        response.put("cabeceras", cabeceraService.opciones());
 
         return ResponseEntity.ok(response);
     }
