@@ -14,6 +14,7 @@ Sistema integral de gestión de producción, trazabilidad de lotes por etapas, c
 6. [Pila Tecnológica](#6-pila-tecnológica)
 7. [Instalación y Puesta en Marcha](#7-instalación-y-puesta-en-marcha)
 8. [Usuarios y Credenciales de Acceso](#8-usuarios-y-credenciales-de-acceso)
+9. [Seguridad: correcciones del pentest](#9-seguridad-correcciones-del-pentest)
 
 ---
 
@@ -25,7 +26,7 @@ El proyecto implementa una arquitectura desacoplada en **N capas**, garantizando
 ┌─────────────────────────────────────────────────────────────┐
 │                 CAPA DE PRESENTACIÓN                        │
 │   • Controllers REST (Spring Web)                           │
-│   • UI / Single Page Application (Angular 17 + Bootstrap 5) │
+│   • UI / Single Page Application (Angular 21 + Bootstrap 5) │
 └──────────────────────────────┬──────────────────────────────┘
                                │ (Consume DTOs)
                                ▼
@@ -63,7 +64,8 @@ El proyecto implementa una arquitectura desacoplada en **N capas**, garantizando
 backend/
 ├── presentation/
 │   └── controller/
-│       ├── AuthController.java          # Autenticación y emisión JWT
+│       ├── AdministracionController.java # Modelos, tarifas y lista de usuarios (gerencia)
+│       ├── AuthController.java          # Login, refresh (cookie) y logout
 │       ├── CatalogoController.java      # Modelos, medidas y materiales
 │       ├── ComisionesController.java    # Cálculo y exportación de comisiones
 │       ├── DashboardController.java     # KPIs de planta y gráfico donut/ritmo
@@ -103,8 +105,10 @@ backend/
 ├── infrastructure/
 │   └── security/
 │       ├── JwtAuthFilter.java           # Interceptor de tokens Bearer
-│       ├── JwtConfig.java               # Configuración de llaves y expiración
-│       └── JwtService.java              # Firma HMAC y parseo de Claims
+│       ├── JwtConfig.java               # Valida JWT_SECRET al arrancar; expiración, iss y aud
+│       ├── JwtService.java              # Firma HMAC, claims typ/ver/iss/aud y validación
+│       ├── LoginRateLimiter.java        # Bloqueo por intentos fallidos (correo e IP)
+│       └── RefreshTokenCookie.java      # Cookie HttpOnly del refresh token
 ├── crosscutting/
 │   ├── annotation/
 │   │   └── UsuarioActual.java           # Inyección de usuario autenticado
@@ -117,6 +121,8 @@ backend/
     ├── SecurityConfig.java              # Reglas CORS y filtros de seguridad
     └── SeedProperties.java              # Propiedades de inicio
 ```
+
+Recursos (`backend/src/main/resources/`): `application.yml`, `logback-spring.xml` y `db/migration/` con las migraciones Flyway (`V1__esquema_inicial.sql`, `V2__token_version_usuarios.sql`).
 
 ---
 
@@ -152,7 +158,7 @@ backend/
   - Salida coloreada en consola con indicación de hilo, clase y nivel.
   - `RollingFileAppender` persistiendo en `logs/erp-produccion.log`.
   - Rotación automática diaria y compresión en archivos `.gz` con política de retención de 30 días y límite de 1 GB.
-  - Niveles de log segregados por capas: `DEBUG` para controladores web, `INFO` para servicios de aplicación y dominio.
+  - Nivel `INFO` por defecto, configurable con `APP_LOG_LEVEL`. No se registran sentencias SQL ni sus parámetros (`JPA_SHOW_SQL=false`), y los errores 500 no devuelven detalle interno al cliente.
 
 ### C) Apache Commons Lang (`org.apache.commons:commons-lang3` v3.14.0)
 - **Dónde se usa**: [`NumeroOrdenService.java`](file:///c:/Users/Sebas301/Documents/GitHub/Sistema-Trazabilidad-Fabrica/backend/src/main/java/com/latin/dream/erp/application/service/NumeroOrdenService.java), [`DespachoService.java`](file:///c:/Users/Sebas301/Documents/GitHub/Sistema-Trazabilidad-Fabrica/backend/src/main/java/com/latin/dream/erp/application/service/DespachoService.java), [`ProduccionService.java`](file:///c:/Users/Sebas301/Documents/GitHub/Sistema-Trazabilidad-Fabrica/backend/src/main/java/com/latin/dream/erp/application/service/ProduccionService.java) y [`ReporteExcelService.java`](file:///c:/Users/Sebas301/Documents/GitHub/Sistema-Trazabilidad-Fabrica/backend/src/main/java/com/latin/dream/erp/application/service/ReporteExcelService.java).
@@ -171,7 +177,9 @@ Prefijo base: `http://localhost:8080/api/v1`
 
 | Método | Endpoint | Descripción | Body / Parámetros | Respuesta / Códigos |
 |---|---|---|---|---|
-| `POST` | `/auth/login` | Inicia sesión y genera token Bearer JWT. | `{ "correo": "...", "password": "..." }` | `200 OK`: `{ token, nombre, correo, rol }`<br>`401 Unauthorized` |
+| `POST` | `/auth/login` | Inicia sesión. Devuelve el access token (1 h) y deja el refresh token en la cookie `ld_refresh` (HttpOnly). | `{ "correo": "...", "password": "...", "recordar": false }` | `200 OK`: `{ token, expiraEn, tipo, nombre, correo, rol }` + `Set-Cookie`<br>`401` credenciales o usuario inactivo<br>`429` demasiados intentos (`Retry-After`) |
+| `POST` | `/auth/refresh` | Canjea la cookie `ld_refresh` por un access token nuevo y rota la cookie. | Cabecera `X-Requested-With: XMLHttpRequest` | `200 OK`: igual que login<br>`401` sesión inválida o revocada |
+| `POST` | `/auth/logout` | Revoca todas las sesiones del usuario (access y refresh) y borra la cookie. | Cabecera `X-Requested-With: XMLHttpRequest` (+ Bearer si existe) | `204 No Content` |
 | `GET` | `/resumen` | Datos del dashboard: KPIs, ritmo, gráfico donut y seguimiento. | Ninguno | `200 OK`: `DashboardData` JSON |
 | `GET` | `/ordenes` | Lista de órdenes de fabricación con filtros. | `?estado=&prioridad=` | `200 OK`: `List<OrdenResponse>` |
 | `GET` | `/ordenes/{numero}` | Detalle de orden por código correlativo. | `numero` (path) | `200 OK`: `OrdenResponse`<br>`404 Not Found` |
@@ -184,14 +192,16 @@ Prefijo base: `http://localhost:8080/api/v1`
 | `GET` | `/comisiones/reporte/excel` | Descarga de reporte Excel (.xlsx) con Apache POI. | Ninguno | `200 OK`: Archivo binario `Reporte_Comisiones_LatinDream.xlsx` |
 | `GET` | `/despachos` | Lista de rutas de despacho del día e historial. | Ninguno | `200 OK`: `DespachosData` JSON |
 | `PATCH` | `/despachos/{codigo}/estado` | Actualiza estado de despacho (`transito`, `entregado`). | `{ "estado": "entregado" }` | `200 OK`: `{ codigo, estado, mensaje }` |
-| `GET` | `/catalogos` | Catálogo de modelos, medidas, rellenos y usuarios. | Ninguno | `200 OK`: `{ modelos, dimensiones, rellenos, usuarios }` |
+| `GET` | `/despachos/{codigo}/guia-remision` | Descarga la guía de remisión (PDF como adjunto). Solo gerente, supervisora y conductor. | `codigo` (path) | `200 OK`: PDF `attachment`<br>`403 Forbidden` para otros roles |
+| `GET` | `/catalogos` | Catálogo de modelos, medidas y rellenos (ya no incluye usuarios). | Ninguno | `200 OK`: `{ modelos, dimensiones, rellenos, ... }` |
+| `GET` | `/administracion/usuarios` | Lista de usuarios sin correos. Solo gerente y supervisora. | Ninguno | `200 OK`: `[{ id, nombre, rol, turno, activo }]`<br>`403 Forbidden` |
 
 ---
 
 ## 5. Catálogo de Servicios
 
 ### Backend (Spring Boot Services):
-1. **`AuthService`**: Valida credenciales, genera tokens con HMAC-SHA256 y verifica roles del usuario.
+1. **`AuthService`**: Valida credenciales (BCrypt en tiempo constante), aplica el límite de intentos, emite access y refresh tokens, los renueva con rotación y revoca sesiones en el logout.
 2. **`OrdenService`**: Gestiona el ciclo de vida de órdenes, validaciones de fecha de entrega y creación del lote inicial.
 3. **`NumeroOrdenService`**: Asigna correlativos atómicos únicos por año (`OP-AAAA-NNNN`) usando Apache Commons.
 4. **`ProduccionService`**: Agrupa y procesa lotes en áreas de trabajo (`Corte`, `Ensamblaje`, `Tapizado`, `Calidad`, `Listo`) y registra transiciones.
@@ -212,10 +222,10 @@ Prefijo base: `http://localhost:8080/api/v1`
 
 ## 6. Pila Tecnológica
 
-- **Frontend**: Angular 17, TypeScript, SCSS modular, Bootstrap 5, Chart.js.
+- **Frontend**: Angular 21 LTS, TypeScript 5.9, SCSS modular, Bootstrap 5, Chart.js.
 - **Backend**: Java 17/24, Spring Boot 3.5.x, Spring Data JPA, Spring Security, Hibernate 6.
 - **Librerías Auxiliares**: Apache POI 5.2.5, Apache Commons Lang3 3.14.0, Logback, JJWT 0.12.3, Lombok.
-- **Base de Datos**: PostgreSQL 17 alojado en **Supabase**.
+- **Base de Datos**: PostgreSQL 17 alojado en **Supabase**, con migraciones **Flyway**.
 - **Gestión de Dependencias**: Maven 3.9+ (Backend) y npm / Node.js (Frontend).
 
 ---
@@ -224,8 +234,17 @@ Prefijo base: `http://localhost:8080/api/v1`
 
 ### Requisitos Previos:
 - Java JDK 17 o superior.
-- Node.js 18+ y npm.
+- Node.js 20.19+, 22.12+ o 24+ y npm (lo exige Angular 21).
 - Acceso a internet para conectar con Supabase PostgreSQL.
+
+### 1. Configurar variables de entorno:
+Copia `.env.example` a `.env` en la raíz y completa `DB_URL`, `DB_USER`, `DB_PASSWORD` y `JWT_SECRET`. `.env` nunca se sube a git.
+
+`JWT_SECRET` es obligatorio: el backend no arranca si falta, tiene menos de 32 bytes o es un valor de ejemplo. Genera uno propio:
+```powershell
+$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+Usa `JWT_EXPIRATION=3600000` (1 hora). Las demás variables tienen valores por defecto documentados en `.env.example`.
 
 ### 2. Ejecutar el Backend:
 ```bash
@@ -240,7 +259,9 @@ cd frontend
 npm install
 npm run start -- --port 4200
 ```
-*Abrir navegador en `http://localhost:4200/`.*
+*Abrir navegador en `http://localhost:4200/`.* Tras la actualización a Angular 21 hay que volver a ejecutar `npm install`.
+
+En desarrollo, el frontend apunta a `http://localhost:8081/api/v1` (`frontend/src/environments/environment.ts`). Si el backend corre en 8080, pon `SERVER_PORT=8081` en `.env` o ajusta ese archivo.
 
 ---
 
@@ -284,6 +305,35 @@ Con `APP_SEED_ENABLED=true` se crean los siguientes usuarios si la tabla está v
 
 `mvn test` ejecuta pruebas de permisos y regresión, además de recorridos con repositorios y transacciones reales sobre H2 aislada. El bloqueo asesor específico de PostgreSQL se sustituye en esas pruebas; nunca se escriben datos de prueba en Supabase. `npm test` comprueba edición, reintentos, sesiones y cantidades de despacho. `npm run build` valida las plantillas Angular y genera producción.
 
-La migración V1 agrega el área a tarifas y liquidaciones, conserva los registros anteriores en Tapicería y permite una liquidación por orden y área. Flyway la aplica al iniciar el backend. Carpintería y Cabeceras requieren sus propias tarifas; hasta configurarlas, sus comisiones muestran «Sin tarifa».
+El esquema inicial (migración V1) agrega el área a tarifas y liquidaciones, conserva los registros anteriores en Tapicería y permite una liquidación por orden y área. Flyway la aplica al iniciar el backend. Carpintería y Cabeceras requieren sus propias tarifas; hasta configurarlas, sus comisiones muestran «Sin tarifa».
 
 Las subáreas de comisiones son Tapicería 1, 2 y 3; Carpintería - Tarimas 1 y 2; Carpintería - Cabeceras 1 y 2. Cabeceras permanece como área única. Las tarifas y liquidaciones son independientes por subárea. La API acepta `subarea` (`tapiceria-1` a `tapiceria-3`, `carpinteria-tarimas-1/2`, `carpinteria-cabeceras-1/2`, `cabeceras`); si se omite, usa la primera subárea del área. La actualización SQL conserva los registros anteriores en Tapicería 1 o Carpintería - Tarimas 1 según corresponda, y mantiene Cabeceras sin subdividir. No se duplican tarifas ni pagos históricos.
+
+---
+
+## 9. Seguridad: correcciones del pentest
+
+Se corrigieron los 4 hallazgos de severidad alta y los 7 de severidad media del informe de pentesting. El detalle de cada uno, con archivos y pruebas, está en [docs/seguridad.md](docs/seguridad.md).
+
+| ID | Hallazgo | Corrección |
+|---|---|---|
+| A-01 | Clave JWT débil o de ejemplo | El backend valida `JWT_SECRET` al arrancar (≥ 32 bytes, sin valores de ejemplo) y no arranca si no cumple. |
+| A-02 | Tokens sin revocación y con vida larga | Access token de 1 h + refresh token de 7 días con rotación. El logout incrementa `usuarios.token_version` e invalida todas las sesiones. Los tokens llevan `iss`, `aud` y `typ`. |
+| A-03 | `/catalogos` exponía usuarios y correos | Ya no devuelve usuarios. Existe `/administracion/usuarios`, sin correos y solo para gerencia. |
+| A-04 | Angular 17 sin soporte | Actualizado a Angular 21 LTS. `npm audit --omit=dev`: 0 vulnerabilidades. |
+| M-01 | Cualquier rol podía descargar guías de remisión | Solo gerente, supervisora y conductor. |
+| M-02 | CORS con patrones y credenciales | Orígenes exactos; un comodín en `CORS_ALLOWED_ORIGINS` impide arrancar. |
+| M-03 | DDL ejecutado en cada arranque | Migraciones versionadas con Flyway. |
+| M-04 | SQL y detalle interno en logs | Sin SQL en logs, nivel INFO y errores 500 sin detalle. |
+| M-05 | Sin protección contra fuerza bruta | 5 fallos por correo bloquean 15 min; 20 intentos por IP en 5 min. Responde `429`. |
+| M-06 | Tokens en `localStorage` | Refresh token en cookie `HttpOnly; Secure; SameSite=Strict`; access token solo en memoria. CSP en `index.html`. |
+| M-07 | PDF subido mostrado en un iframe | La guía se descarga como adjunto, con CSP `sandbox`. |
+
+### Qué cambia al hacer pull
+
+1. **`.env`**: añade un `JWT_SECRET` propio y robusto (ver sección 7). Recomendado: `JWT_EXPIRATION=3600000`.
+2. **Frontend**: ejecuta `npm install` (Angular 21) con Node 20.19+ o superior.
+3. **Base de datos**: no hay que correr SQL a mano. Al arrancar, Flyway marca la base existente como versión 1 y aplica `V2` (columna `token_version`). Ya se aplicó en Supabase.
+4. **Sesión**: tras actualizar, todos deben iniciar sesión de nuevo; los tokens que versiones anteriores guardaban en el navegador se borran.
+5. **Uso diario**: "Recordarme" mantiene la sesión 7 días; sin marcarlo, termina al cerrar el navegador. La guía de remisión ya no se previsualiza: se descarga.
+6. **Producción detrás de un proxy**: usa `FORWARD_HEADERS_STRATEGY=native` para que el bloqueo por IP vea la IP real, y define `CORS_ALLOWED_ORIGINS` con el dominio exacto.
