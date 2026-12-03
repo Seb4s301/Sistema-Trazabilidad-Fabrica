@@ -330,3 +330,29 @@ test('compartir ubicación envía la posición del conductor y explica un permis
   assert.match(c.errorUbicacion, /Permite el acceso/);
   assert.equal(enviados.length, 1);
 });
+
+test('compartir ubicación reintenta sin alta precisión cuando el GPS agota el tiempo', () => {
+  const enviados = [];
+  const pedidos = [];
+  const navigator = { geolocation: { getCurrentPosition: (ok, error, opciones) => { pedidos.push({ ok, error, opciones }); } } };
+  const servicio = {
+    compartirUbicacion: (codigo, punto) => { enviados.push({ codigo, punto }); return { subscribe: cb => cb.next({ ...punto }) }; }
+  };
+  const { DespachoComponent } = load('features/despacho/despacho.component.ts', servicio, { navigator });
+  const c = new DespachoComponent();
+  const d = { codigo: 'DS-2', estado: 'transito' };
+  c.compartirUbicacion(d);
+  pedidos[0].error({ code: 3 });
+  assert.equal(pedidos.length, 2, 'se reintenta una vez');
+  assert.equal(pedidos[1].opciones.enableHighAccuracy, false);
+  assert.equal(c.compartiendo, 'DS-2');
+  pedidos[1].ok({ coords: { latitude: -12.1, longitude: -77.0, accuracy: 900 } });
+  assert.equal(enviados.length, 1);
+  assert.equal(c.compartiendo, null);
+  assert.equal(c.errorUbicacion, '');
+  c.compartirUbicacion(d);
+  pedidos[2].error({ code: 3 });
+  pedidos[3].error({ code: 3 });
+  assert.match(c.errorUbicacion, /a tiempo/);
+  assert.equal(pedidos.length, 4);
+});

@@ -117,18 +117,25 @@ export class DespachoComponent implements OnInit {
     const geo = typeof navigator !== 'undefined' ? navigator.geolocation : undefined;
     if (!geo) { this.errorUbicacion = 'Este navegador no permite obtener la ubicación.'; return; }
     this.compartiendo = d.codigo;
-    geo.getCurrentPosition(pos => {
+    const enviar = (pos: GeolocationPosition) => {
       const punto = { lat: pos.coords.latitude, lng: pos.coords.longitude, precision: pos.coords.accuracy != null ? Math.round(pos.coords.accuracy) : null };
       this.despachosService.compartirUbicacion(d.codigo, punto).subscribe({
         next: u => { d.ubicacion = u; this.compartiendo = null; this.mensajeUbicacion = 'Ubicación compartida.'; },
         error: e => { this.compartiendo = null; this.errorUbicacion = e?.error?.mensaje || 'No se pudo guardar la ubicación.'; }
       });
-    }, err => {
+    };
+    const fallar = (err: GeolocationPositionError | null) => {
       this.compartiendo = null;
       this.errorUbicacion = err?.code === 1 ? 'Permite el acceso a la ubicación en el navegador para compartirla.'
-        : err?.code === 3 ? 'No se obtuvo señal de ubicación a tiempo. Inténtalo de nuevo.'
-        : 'No se pudo obtener la ubicación (requiere HTTPS y GPS activo).';
-    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+        : err?.code === 3 ? 'No se obtuvo la ubicación a tiempo. Revisa que la ubicación del dispositivo esté activada e inténtalo de nuevo.'
+        : 'El dispositivo no pudo determinar su ubicación. Revisa que la ubicación del sistema esté activada.';
+    };
+    // Primero se pide el GPS; los equipos sin GPS (PC, algunos móviles en interiores) suelen agotar el tiempo
+    // con alta precisión, así que se reintenta con la ubicación por red (Wi-Fi/IP), más rápida aunque menos exacta.
+    geo.getCurrentPosition(enviar, err => {
+      if (err?.code === 1) { fallar(err); return; }
+      geo.getCurrentPosition(enviar, fallar, { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 });
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
   }
 
   visualizarRuta(d: Despacho): void {
